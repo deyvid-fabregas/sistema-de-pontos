@@ -1,14 +1,15 @@
 import { redirect } from "next/navigation";
 import { administrationDirectory } from "../../../lib/administration";
 import { requireUser } from "../../../lib/auth";
-import { addDays, clock, dayKey, duration, shortDay } from "../../../lib/time";
+import { clock, dayKey, duration, shortDay } from "../../../lib/time";
 import { attendanceIssue, historyRange, selectedWeek, timeHistory, weeklyShifts } from "../../../lib/views";
-import { label, type Plan } from "../../../lib/work";
-import { DayLabel, Events, Heading, Notice, PlanDetails, roleName } from "../../ui";
+import { type Plan } from "../../../lib/work";
+import { DayLabel, Heading, Notice, PlanDetails, roleName } from "../../ui";
 import { addAccount, saveGlobalShift } from "./actions";
+import { PointHistory } from "../../point-history";
+import { TeamManagement } from "./teams";
 
 type Filters = { pessoa?: string; equipe?: string; inicio?: string; fim?: string; semana?: string; aviso?: string };
-const adjustmentStatus = { PENDING: "Pendente", APPROVED: "Aprovado", REJECTED: "Recusado" };
 
 export default async function Administration({ searchParams }: { searchParams: Promise<Filters> }) {
   const actor = await requireUser();
@@ -28,13 +29,12 @@ export default async function Administration({ searchParams }: { searchParams: P
     timeHistory(ids, week[0], week[6]),
     selected ? weeklyShifts(selected.id, week) : [],
   ]);
-  const dates: string[] = [];
-  for (let day = range.to; day >= range.from; day = addDays(day, -1)) dates.push(day);
   const today = dayKey();
 
   return <>
     <Heading title="Administração" description="Gerencie contas e escalas e consulte os registros de toda a empresa." />
     <Notice code={query.aviso} />
+    <TeamManagement people={people} teams={teams} />
     <section className="card grid gap-4">
       <h2>Criar conta</h2>
       <form action={addAccount} className="grid gap-3 sm:grid-cols-2">
@@ -119,31 +119,6 @@ export default async function Administration({ searchParams }: { searchParams: P
         </div>
       </details>)}
     </section>
-    <section className="grid gap-3">
-      <h2>Histórico e pedidos de ajuste</h2>
-      {filtered.map(person => {
-        const activity = dates.map(day => ({ day, ...history(person.id, day) }))
-          .filter(view => view.originals.length > 0 || view.adjustments.length > 0);
-        return <details key={person.id} className="card" open={filtered.length === 1}>
-          <summary className="font-semibold">{person.name}</summary>
-          {!activity.length && <p className="small mt-3">Nenhum registro neste período.</p>}
-          <div className="mt-3 grid gap-4">
-            {activity.map(view => <article key={view.day} className="grid gap-3 border-t border-line pt-3">
-              <h3 className="font-bold"><DayLabel day={view.day} /></h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div><h4 className="font-semibold">Batidas originais</h4><Events day={view.day} events={new Map(view.originals.map(item => [item.slot, item.at]))} /></div>
-                <div><h4 className="font-semibold">Batidas consideradas</h4><Events day={view.day} events={view.events} /></div>
-              </div>
-              {view.adjustments.map(item => <div key={item.id} className="rounded-lg bg-paper p-3 text-sm">
-                <p className="font-semibold">{label(item.slot)} · {adjustmentStatus[item.status]}</p>
-                <p>{item.proposedAt ? `${shortDay(dayKey(item.proposedAt))} às ${clock(item.proposedAt)}` : "Exclusão do cálculo"} · {item.reason}</p>
-                <p className="small">Solicitado em {shortDay(dayKey(item.createdAt))} às {clock(item.createdAt)}</p>
-                {item.decidedAt && <p className="small">{item.decidedBy?.name} · {shortDay(dayKey(item.decidedAt))} às {clock(item.decidedAt)}</p>}
-              </div>)}
-            </article>)}
-          </div>
-        </details>;
-      })}
-    </section>
+    <PointHistory people={filtered} range={range} history={history} />
   </>;
 }

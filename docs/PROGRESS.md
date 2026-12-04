@@ -19,6 +19,9 @@
 - [x] Build de produção, seed e integração no MySQL 8.4.13 isolado. A migração do CEO preservou uma conta anterior e o Prisma confirmou a correspondência entre schema e banco.
 - [x] Fluxos HTTP no build de produção: login, acesso negado à administração, criação de conta, edição global de escala, ponto opcional do CEO e bloqueio operacional com horário de liberação. A auditoria inicial confirmou que o indicador de envio do login e a migração anterior foram preservados.
 - [x] `npm run lint` executado sem avisos ou erros no código da aplicação, Prisma e scripts.
+- [x] Gestão de equipes no painel do CEO, com criação, troca de liderança e transferência de vínculos de funcionários e supervisores.
+- [x] Painel Minha equipe para supervisores, com cadastro, vínculo e remoção de funcionários, escala semanal e histórico de ponto por período.
+- [x] Build de produção, lint, integração no MySQL local e fluxos HTTP de criação de equipe, gestão de funcionários, transferência e troca de liderança. Os testes confirmaram que o acesso acompanha a equipe atual e que as batidas originais são preservadas.
 - [ ] Execução pelo Docker Compose e teste em celular físico. O ambiente de verificação não tinha Docker nem acesso a um celular. O banco de teste rodou com o MySQL portátil para Windows.
 
 Exportação de relatórios, envio de e-mails e integração com folha de pagamento ficam fora da v1.

@@ -7,7 +7,7 @@ export default async function Workspace({ children }: { children: React.ReactNod
   const user = await requireUser();
   const links = [
     ["/", "Hoje"], ["/historico", "Histórico"], ["/escala", "Minha escala"],
-    ...(user.role === "SUPERVISOR" ? [["/equipe", "Escalas da equipe"], ["/resumo", "Resumo semanal"]] : []),
+    ...(user.role === "SUPERVISOR" ? [["/equipe", "Minha equipe"], ["/resumo", "Resumo semanal"]] : []),
     ...(user.role === "SUPERVISOR" || user.role === "REVIEWER" ? [["/ajustes", "Ajustes"]] : []),
     ...(user.role === "CEO" ? [["/ceo", "Administração"]] : []),
   ];

@@ -4,10 +4,33 @@ import { redirect } from "next/navigation";
 import { createAccount } from "../../../lib/administration";
 import { requireUser } from "../../../lib/auth";
 import { changeShift } from "../../../lib/service";
+import { changeTeamSupervisor, createTeam, moveTeamMember } from "../../../lib/teams";
 import { validDay } from "../../../lib/time";
 
 const field = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
 const id = (value: string) => /^\d{1,10}$/.test(value) && Number(value) <= 2147483647 ? Number(value) : 0;
+
+export async function addTeam(data: FormData) {
+  const actor = await requireUser();
+  if (actor.role !== "CEO") redirect("/");
+  const result = await createTeam(actor, field(data, "name"), id(field(data, "supervisor")), id(field(data, "reviewer")));
+  redirect(`/ceo?aviso=${result}#equipes`);
+}
+
+export async function assignSupervisor(data: FormData) {
+  const actor = await requireUser();
+  if (actor.role !== "CEO") redirect("/");
+  const result = await changeTeamSupervisor(actor, id(field(data, "team")), id(field(data, "supervisor")));
+  redirect(`/ceo?aviso=${result}#equipes`);
+}
+
+export async function transferMember(data: FormData) {
+  const actor = await requireUser();
+  if (actor.role !== "CEO") redirect("/");
+  const destination = field(data, "team");
+  const result = await moveTeamMember(actor, id(field(data, "member")), destination === "none" ? null : id(destination));
+  redirect(`/ceo?aviso=${result}#equipes`);
+}
 
 export async function addAccount(data: FormData) {
   const actor = await requireUser();

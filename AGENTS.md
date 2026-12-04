@@ -20,6 +20,6 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 Antes de planejar ou alterar o projeto, leia `docs/README.md`, `docs/ARCHITECTURE.md`, `docs/BUSINESS_RULES.md`, `docs/CONVENTIONS.md` e `docs/PROGRESS.md`, nessa ordem. Confira o status, os diffs e o histórico recente do Git para preservar alterações existentes. Atualize `docs/PROGRESS.md` ao concluir.
 
-- Valide sessão, papel e escopo no servidor. Somente o CEO pode criar contas, consultar os registros de toda a empresa e editar escalas de qualquer usuário. Preserve o mesmo log de mudanças de escala para supervisores e CEO.
+- Valide sessão, papel e escopo no servidor. O CEO cria equipes, troca lideranças, transfere funcionários e supervisores e administra contas, registros e escalas globalmente. Supervisores podem cadastrar funcionários, vincular funcionários sem equipe, remover vínculos e consultar batidas e editar escalas nas equipes que lideram. Preserve as contas, as batidas e o histórico de escala ao mudar vínculos.
 - Ponto do CEO é opcional e independe de escala. A ausência de batidas do CEO não gera pendência. Nos demais papéis, a entrada exige turno no dia e só é liberada nos dez minutos anteriores ao início previsto ou depois dele. Use o relógio do servidor em UTC e apresente os horários em `America/Sao_Paulo`.
 - Registre as batidas dentro da transação que verifica a sequência e a disponibilidade da entrada. Preserve os registros originais e a cadeia de aprovação de ajustes por equipe.

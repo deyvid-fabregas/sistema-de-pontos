@@ -1,5 +1,5 @@
 import { Prisma, Role } from "@prisma/client";
-import { db } from "./db";
+import { db, lockTeam } from "./db";
 import { hashPassword } from "./password";
 import type { Actor } from "./service";
 
@@ -11,7 +11,7 @@ export async function administrationDirectory(actor: Actor) {
       orderBy: [{ name: "asc" }, { id: "asc" }],
     }),
     db.team.findMany({
-      select: { id: true, name: true, supervisor: { select: { name: true } } },
+      select: { id: true, name: true, supervisorId: true, supervisor: { select: { name: true } } },
       orderBy: { name: "asc" },
     }),
   ]);
@@ -19,7 +19,8 @@ export async function administrationDirectory(actor: Actor) {
 }
 
 export async function createAccount(actor: Actor, name: string, email: string, password: unknown, roleName: string, teamId: number | null) {
-  if (actor.role !== "CEO") return "denied";
+  const supervisor = actor.role === "SUPERVISOR";
+  if (actor.role !== "CEO" && (!supervisor || roleName !== "EMPLOYEE" || !teamId)) return "denied";
   if (name.length < 3 || name.length > 191 || email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
     || typeof password !== "string" || password.length < 8 || password.length > 128
     || !Object.values(Role).some(role => role === roleName) || teamId === 0) return "invalid";
@@ -28,6 +29,13 @@ export async function createAccount(actor: Actor, name: string, email: string, p
   if (teamId !== null && (role === "CEO" || !await db.team.findUnique({ where: { id: teamId }, select: { id: true } }))) return "invalid";
   const passwordHash = await hashPassword(password);
   try {
+    if (supervisor && teamId) {
+      return await db.$transaction(async tx => {
+        if ((await lockTeam(tx, teamId))?.supervisorId !== actor.id) return "denied";
+        await tx.user.create({ data: { name, email, passwordHash, role, teamId } });
+        return "account";
+      });
+    }
     await db.user.create({ data: { name, email, passwordHash, role, teamId } });
     return "account";
   } catch (error) {

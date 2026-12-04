@@ -9,6 +9,11 @@ export const roleName: Record<Role, string> = {
 };
 
 const notices: Record<string, string> = {
+  "team-created": "Equipe criada.",
+  "team-name-used": "Já existe uma equipe com esse nome.",
+  "team-supervisor": "Supervisor da equipe atualizado.",
+  "team-member": "Vínculo de equipe atualizado.",
+  "employee-unavailable": "Nenhum funcionário sem equipe está disponível com esse e-mail.",
   "no-shift": "Entrada bloqueada porque não há turno previsto para hoje.",
   "account": "Conta criada.",
   "email-used": "Já existe uma conta com esse e-mail.",
@@ -42,8 +47,18 @@ export function PlanDetails({ plan }: { plan?: Plan | null }) {
   </div>;
 }
 
-export function WeekNav({ base, week, member }: { base: string; week: string[]; member?: number }) {
-  const href = (day: string) => `${base}?semana=${day}${member ? `&pessoa=${member}` : ""}`;
+export function WeekNav({ base, week, member, range }: {
+  base: string; week: string[]; member?: number; range?: { from: string; to: string };
+}) {
+  const href = (day: string) => {
+    const query = new URLSearchParams({ semana: day });
+    if (member) query.set("pessoa", String(member));
+    if (range) {
+      query.set("inicio", range.from);
+      query.set("fim", range.to);
+    }
+    return `${base}?${query}`;
+  };
   return <nav aria-label="Navegar por semanas" className="flex flex-wrap items-center gap-2">
     <Link className="secondary" href={href(addDays(week[0], -7))} aria-label="Semana anterior">←</Link>
     <span className="px-2 text-sm font-semibold">{shortDay(week[0])}–{shortDay(week[6])}/{week[6].slice(0, 4)}</span>

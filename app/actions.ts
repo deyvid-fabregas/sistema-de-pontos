@@ -41,6 +41,10 @@ export async function saveShift(data: FormData) {
   const result = await changeShift(user, member, day, value(data, "start"), value(data, "end"), value(data, "pauses"));
   const back = new URLSearchParams({ aviso: result, pessoa: String(member) });
   if (validDay(day)) back.set("semana", day);
+  for (const key of ["inicio", "fim"]) {
+    const date = value(data, key);
+    if (validDay(date)) back.set(key, date);
+  }
   redirect(`/equipe?${back}`);
 }
 

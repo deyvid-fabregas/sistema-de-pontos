@@ -1,5 +1,5 @@
 import { Prisma, type Role } from "@prisma/client";
-import { db } from "./db";
+import { db, lockTeam, withLockedUser } from "./db";
 import { activeDay, effective, nextSlot, parsePlan, plannedTimes, slots, validSequence, type Plan } from "./work";
 import { addDays, clock, dayKey, localInstant, validClock, validDay } from "./time";
 
@@ -11,13 +11,6 @@ export function canReview(actor: Actor, requester: Actor, team: { supervisorId: 
   return requester.role === "SUPERVISOR"
     ? actor.role === "REVIEWER" && team.reviewerId === actor.id
     : requester.role === "EMPLOYEE" && actor.role === "SUPERVISOR" && team.supervisorId === actor.id;
-}
-
-function locked<T>(userId: number, operation: (tx: Prisma.TransactionClient) => Promise<T>) {
-  return db.$transaction(async tx => {
-    await tx.$queryRaw`SELECT id FROM \`User\` WHERE id = ${userId} FOR UPDATE`;
-    return operation(tx);
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
 async function timeline(client: Prisma.TransactionClient, userId: number, from: string, to: string) {
@@ -47,7 +40,7 @@ export async function todayState(client: Prisma.TransactionClient, userId: numbe
 
 export function recordPunch(userId: number, day: string, slot: string) {
   if (!validDay(day) || !slots.includes(slot)) return Promise.resolve("invalid");
-  return locked(userId, async tx => {
+  return withLockedUser(userId, async tx => {
     const now = new Date();
     const state = await todayState(tx, userId, now);
     if (state.day !== day || state.next !== slot || state.alreadyRecorded) return "stale";
@@ -76,12 +69,15 @@ export function changeShift(actor: Actor, userId: number, day: string, start: st
   const plan = parsePlan(start, end, pauses);
   if (actor.role !== "SUPERVISOR" && actor.role !== "CEO") return Promise.resolve("denied");
   if (!validDay(day) || !plan || (plan.start && !plannedTimes(day, plan))) return Promise.resolve("invalid");
-  return locked(userId, async tx => {
-    const member = await tx.user.findFirst({
-      where: { id: userId, ...(actor.role === "CEO" ? {} : { team: { supervisorId: actor.id }, role: { not: "CEO" } }) },
-      select: { id: true },
+  return withLockedUser(userId, async tx => {
+    const member = await tx.user.findUnique({
+      where: { id: userId }, select: { teamId: true, role: true },
     });
     if (!member) return "denied";
+    if (actor.role === "SUPERVISOR") {
+      if (!member.teamId || member.role === "CEO") return "denied";
+      if ((await lockTeam(tx, member.teamId))?.supervisorId !== actor.id) return "denied";
+    }
     const key = { userId, day };
     const existing = await tx.shift.findUnique({ where: { userId_day: key } });
     if (existing && existing.start === plan.start && existing.end === plan.end && existing.pauses === plan.pauses) return "unchanged";
@@ -103,7 +99,7 @@ export function requestAdjustment(actor: Actor, day: string, slot: string, opera
   const proposedAt = operation === "set" && validDay(localDay) && validClock(time)
     && [day, addDays(day, 1)].includes(localDay) ? localInstant(localDay, time) : null;
   if (operation === "set" && (!proposedAt || proposedAt > new Date())) return Promise.resolve("invalid");
-  return locked(actor.id, async tx => {
+  return withLockedUser(actor.id, async tx => {
     const user = await tx.user.findUnique({ where: { id: actor.id }, include: { team: { include: { supervisor: true, reviewer: true } } } });
     if (!user?.team) return "denied";
     const approver = user.role === "SUPERVISOR" ? user.team.reviewer : user.team.supervisor;
@@ -121,9 +117,11 @@ export async function decideAdjustment(actor: Actor, id: number, decision: strin
   if (decision !== "APPROVED" && decision !== "REJECTED") return "invalid";
   const target = await db.adjustment.findUnique({ where: { id }, select: { userId: true } });
   if (!target || target.userId === actor.id) return "denied";
-  return locked(target.userId, async tx => {
-    const item = await tx.adjustment.findUnique({ where: { id }, include: { user: { include: { team: true } } } });
-    if (!item || !canReview(actor, item.user, item.user.team)) return "denied";
+  return withLockedUser(target.userId, async tx => {
+    const item = await tx.adjustment.findUnique({ where: { id }, include: { user: true } });
+    if (!item?.user.teamId) return "denied";
+    const team = await lockTeam(tx, item.user.teamId);
+    if (!canReview(actor, item.user, team ?? null)) return "denied";
     if (item.status !== "PENDING") return "stale";
     if (decision === "APPROVED") {
       const state = (await timeline(tx, item.userId, item.day, item.day))(item.day);

@@ -1,4 +1,4 @@
-import type { Role } from "@prisma/client";
+import type { Prisma, Role } from "@prisma/client";
 import { db } from "./db";
 import { addDays, dayKey, validDay, weekOf } from "./time";
 import { effective, plannedTimes, workedMinutes } from "./work";
@@ -14,9 +14,9 @@ export function attendanceIssue(role: Role, day: string, today: string, view: {
   return "";
 }
 
-export async function weeklyShifts(userId: number, week: string[]) {
+export async function weeklyShifts(userId: number, week: string[], scope?: Prisma.UserWhereInput) {
   return db.shift.findMany({
-    where: { userId, day: { gte: week[0], lte: week[6] } },
+    where: { userId, user: scope, day: { gte: week[0], lte: week[6] } },
     include: { edits: { orderBy: [{ changedAt: "desc" }, { id: "desc" }], include: { editor: { select: { name: true } } } } },
   });
 }
@@ -40,8 +40,8 @@ function indexByPersonAndDay<T extends { userId: number; day: string }>(items: T
   return index;
 }
 
-export async function timeHistory(userIds: number[], from: string, to: string) {
-  const where = { userId: { in: userIds }, day: { gte: from, lte: to } };
+export async function timeHistory(userIds: number[], from: string, to: string, scope?: Prisma.UserWhereInput) {
+  const where = { userId: { in: userIds }, user: scope, day: { gte: from, lte: to } };
   const [shifts, punches, requests] = await Promise.all([
     db.shift.findMany({ where }),
     db.punch.findMany({ where }),

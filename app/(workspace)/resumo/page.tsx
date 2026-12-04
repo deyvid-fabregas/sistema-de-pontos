@@ -10,7 +10,8 @@ export default async function Summary({ searchParams }: { searchParams: Promise<
   if (user.role !== "SUPERVISOR") redirect("/");
   const week = selectedWeek((await searchParams).semana);
   const teams = await managedTeams(user);
-  const data = await timeHistory(teams.flatMap(team => team.members.map(member => member.id)), week[0], week[6]);
+  const data = await timeHistory(teams.flatMap(team => team.members.map(member => member.id)), week[0], week[6],
+    { team: { supervisorId: user.id }, role: { not: "CEO" } });
   const today = dayKey();
   return <>
     <Heading title="Resumo semanal" description="Compare as horas previstas com as realizadas e acompanhe pendências." />

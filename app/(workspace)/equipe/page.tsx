@@ -1,11 +1,15 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "../../../lib/auth";
 import { managedTeams } from "../../../lib/service";
-import { selectedWeek, weeklyShifts } from "../../../lib/views";
+import { historyRange, selectedWeek, timeHistory, weeklyShifts } from "../../../lib/views";
 import { saveShift } from "../../actions";
+import { PointHistory } from "../../point-history";
 import { DayLabel, Heading, Notice, PlanDetails, WeekNav } from "../../ui";
+import { createEmployee, linkEmployee, unlinkEmployee } from "./actions";
 
-export default async function TeamSchedule({ searchParams }: { searchParams: Promise<{ semana?: string; pessoa?: string; aviso?: string }> }) {
+export default async function TeamSchedule({ searchParams }: {
+  searchParams: Promise<{ semana?: string; pessoa?: string; aviso?: string; inicio?: string; fim?: string }>;
+}) {
   const user = await requireUser();
   if (user.role !== "SUPERVISOR") redirect("/");
   const query = await searchParams;
@@ -13,10 +17,47 @@ export default async function TeamSchedule({ searchParams }: { searchParams: Pro
   const teams = await managedTeams(user);
   const members = teams.flatMap(team => team.members);
   const member = members.find(item => String(item.id) === query.pessoa) ?? members[0];
-  const shifts = member ? await weeklyShifts(member.id, week) : [];
+  const range = historyRange(query.inicio, query.fim);
+  const scope = { team: { supervisorId: user.id }, role: { not: "CEO" as const } };
+  const [shifts, history] = await Promise.all([
+    member ? weeklyShifts(member.id, week, scope) : [],
+    timeHistory(member ? [member.id] : [], range.from, range.to, scope),
+  ]);
   return <>
-    <Heading title="Escalas da equipe" description="Selecione uma pessoa e edite os dias da semana." />
+    <Heading title="Minha equipe" description="Gerencie funcionários e consulte escalas e batidas das equipes que você supervisiona." />
     <Notice code={query.aviso} />
+    {teams.length === 0 && <p className="card">Nenhuma equipe sob sua supervisão. O CEO pode atribuir uma equipe a você.</p>}
+    {teams.map(team => <section key={team.id} className="card grid gap-4">
+      <h2>{team.name}</h2>
+      <details>
+        <summary className="font-semibold">Cadastrar novo funcionário</summary>
+        <form action={createEmployee} className="mt-3 grid items-end gap-3 sm:grid-cols-2">
+          <input type="hidden" name="team" value={team.id} />
+          <label>Nome completo<input name="name" minLength={3} maxLength={191} required /></label>
+          <label>E-mail<input name="email" type="email" maxLength={191} required /></label>
+          <label>Senha inicial<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label>
+          <button className="button justify-self-start">Cadastrar funcionário</button>
+        </form>
+      </details>
+      <details>
+        <summary className="font-semibold">Vincular funcionário existente</summary>
+        <form action={linkEmployee} className="mt-3 grid items-end gap-3 sm:grid-cols-[1fr_auto]">
+          <input type="hidden" name="team" value={team.id} />
+          <label>E-mail do funcionário sem equipe<input name="email" type="email" maxLength={191} required /></label>
+          <button className="secondary">Vincular</button>
+        </form>
+      </details>
+      {team.members.some(person => person.role === "EMPLOYEE") ? <ul className="grid gap-2">
+        {team.members.filter(person => person.role === "EMPLOYEE").map(person => <li key={person.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2">
+          <span>{person.name}</span>
+          <form action={unlinkEmployee}>
+            <input type="hidden" name="team" value={team.id} />
+            <input type="hidden" name="member" value={person.id} />
+            <button className="secondary" aria-label={`Remover ${person.name} da equipe ${team.name}`}>Remover da equipe</button>
+          </form>
+        </li>)}
+      </ul> : <p className="small">Nenhum funcionário vinculado a esta equipe.</p>}
+    </section>)}
     {!member ? <p className="card">Nenhum integrante cadastrado nas suas equipes.</p> : <>
       <div className="card grid gap-4">
         <form action="/equipe" className="flex flex-wrap items-end gap-3">
@@ -24,9 +65,12 @@ export default async function TeamSchedule({ searchParams }: { searchParams: Pro
           <label className="min-w-0 flex-1">Pessoa<select name="pessoa" defaultValue={member.id}>
             {teams.map(team => <optgroup key={team.id} label={team.name}>{team.members.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>)}
           </select></label>
-          <button className="secondary">Ver escala</button>
+          <label>Início do histórico<input type="date" name="inicio" defaultValue={range.from} required /></label>
+          <label>Fim do histórico<input type="date" name="fim" defaultValue={range.to} required /></label>
+          <button className="secondary">Ver escala e histórico</button>
         </form>
-        <WeekNav base="/equipe" week={week} member={member.id} />
+        {range.invalid && <p role="alert" className="warning">Selecione um período de até 31 dias, com início anterior ou igual ao fim.</p>}
+        <WeekNav base="/equipe" week={week} member={member.id} range={range} />
       </div>
       <p className="small">Informe pausas como 12:00-13:00, 15:00-15:15. Para marcar folga, deixe os três campos vazios.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -36,6 +80,7 @@ export default async function TeamSchedule({ searchParams }: { searchParams: Pro
             <h2><DayLabel day={day} /></h2><PlanDetails plan={shift} />
             <form action={saveShift} className="grid gap-3">
               <input type="hidden" name="day" value={day} /><input type="hidden" name="member" value={member.id} />
+              <input type="hidden" name="inicio" value={range.from} /><input type="hidden" name="fim" value={range.to} />
               <div className="grid grid-cols-2 gap-2">
                 <label>Entrada<input type="time" name="start" defaultValue={shift?.start ?? ""} /></label>
                 <label>Saída<input type="time" name="end" defaultValue={shift?.end ?? ""} /></label>
@@ -46,6 +91,7 @@ export default async function TeamSchedule({ searchParams }: { searchParams: Pro
           </section>;
         })}
       </div>
+      <PointHistory people={[member]} range={range} history={history} />
     </>}
   </>;
 }

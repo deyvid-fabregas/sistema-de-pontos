@@ -7,6 +7,7 @@ import { db } from "../lib/db";
 import { hashPassword, matchesPassword } from "../lib/password";
 import { changeShift, decideAdjustment, entryRestriction, managedTeams, recordPunch, requestAdjustment, reviewQueue } from "../lib/service";
 import { addDays, clock, dayKey, localInstant } from "../lib/time";
+import { addExistingEmployee, changeTeamSupervisor, createTeam, moveTeamMember, removeEmployee } from "../lib/teams";
 import { attendanceIssue, timeHistory } from "../lib/views";
 import { activeDay, parsePlan, plannedTimes } from "../lib/work";
 
@@ -116,7 +117,43 @@ async function run() {
     assert.equal(await decideAdjustment(supervisor, escalation.id, "APPROVED"), "denied");
     assert.equal(await decideAdjustment(reviewer, escalation.id, "REJECTED"), "decision");
     assert.equal((await db.adjustment.findUnique({ where: { id: escalation.id } }))?.status, "REJECTED");
-    console.log("Integração OK: contas CEO, permissões, entrada, auditoria, concorrência, jornada, correções e encaminhamento.");
+    const secondTeamName = `${reference}-second`;
+    assert.equal(await createTeam(supervisor, secondTeamName, outsider.id, reviewer.id), "denied");
+    assert.equal(await createTeam(ceo, secondTeamName, employee.id, reviewer.id), "invalid");
+    assert.equal(await createTeam(ceo, secondTeamName, outsider.id, reviewer.id), "team-created");
+    const secondTeam = await db.team.findUniqueOrThrow({ where: { name: secondTeamName } });
+    teams.push(secondTeam.id);
+    assert.equal(await createTeam(ceo, secondTeamName, outsider.id, reviewer.id), "team-name-used");
+    const employeeEmail = `${reference}-new-employee@test.example`;
+    assert.equal(await createAccount(supervisor, "Funcionário de Teste", employeeEmail, password, "EMPLOYEE", secondTeam.id), "denied");
+    assert.equal(await createAccount(supervisor, "Funcionário de Teste", employeeEmail, password, "SUPERVISOR", team.id), "denied");
+    assert.equal(await createAccount(supervisor, "Funcionário de Teste", employeeEmail, password, "EMPLOYEE", team.id), "account");
+    const newEmployee = await db.user.findUniqueOrThrow({ where: { email: employeeEmail } });
+    ids.push(newEmployee.id);
+    assert.equal(newEmployee.teamId, team.id);
+    assert.equal(await addExistingEmployee(outsider, secondTeam.id, employeeEmail), "employee-unavailable");
+    assert.equal(await removeEmployee(outsider, team.id, newEmployee.id), "denied");
+    assert.equal(await removeEmployee(supervisor, team.id, newEmployee.id), "team-member");
+    assert.equal(await addExistingEmployee(supervisor, secondTeam.id, employeeEmail), "denied");
+    assert.equal(await addExistingEmployee(outsider, secondTeam.id, employeeEmail), "team-member");
+    assert.equal(await addExistingEmployee(outsider, secondTeam.id, reviewer.email), "employee-unavailable");
+    assert.equal(await moveTeamMember(supervisor, employee.id, secondTeam.id), "denied");
+    assert.equal(await moveTeamMember(ceo, employee.id, secondTeam.id), "team-member");
+    assert.equal(await moveTeamMember(ceo, supervisor.id, secondTeam.id), "team-member");
+    assert.equal(await changeShift(supervisor, employee.id, today, "00:00", "19:00", ""), "denied");
+    const oldHistory = await timeHistory([employee.id], past, past, { team: { supervisorId: supervisor.id } });
+    assert.equal(oldHistory(employee.id, past).originals.length, 0);
+    const newHistory = await timeHistory([employee.id], past, past, { team: { supervisorId: outsider.id } });
+    assert.equal(newHistory(employee.id, past).originals[0].at.getTime(), original.getTime());
+    assert.equal(await changeTeamSupervisor(outsider, secondTeam.id, supervisor.id), "denied");
+    assert.equal(await changeTeamSupervisor(ceo, secondTeam.id, reviewer.id), "invalid");
+    assert.equal(await changeTeamSupervisor(ceo, secondTeam.id, supervisor.id), "team-supervisor");
+    assert.equal(await changeShift(outsider, employee.id, today, "00:00", "19:00", ""), "denied");
+    assert.equal(await changeShift(supervisor, employee.id, today, "00:00", "19:00", ""), "shift");
+    assert.equal(await removeEmployee(supervisor, secondTeam.id, employee.id), "team-member");
+    assert.equal((await timeHistory([employee.id], past, past))(employee.id, past).originals[0].at.getTime(), original.getTime());
+    assert.equal(await moveTeamMember(ceo, employee.id, team.id), "team-member");
+    console.log("Integração OK: contas, gestão e transferência de equipes, escopo do histórico, escalas, concorrência e ajustes.");
   } finally {
     await db.$transaction([
       db.adjustment.deleteMany({ where: { userId: { in: ids } } }),
