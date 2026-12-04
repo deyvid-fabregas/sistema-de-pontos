@@ -1,0 +1,55 @@
+# Ponto e Escala
+
+Sistema de ponto e escala em português do Brasil, com Next.js App Router, React, TypeScript, Tailwind CSS, Prisma e MySQL 8.4 LTS.
+
+## Rodar localmente
+
+Pré-requisitos: Node.js 22 ou superior, npm e Docker com Compose.
+
+1. Copie `.env.example` para `.env`. No PowerShell, use `Copy-Item .env.example .env`. No Linux ou macOS, use `cp .env.example .env`.
+2. Instale as dependências e suba o banco:
+
+   ```sh
+   npm ci
+   docker compose up -d --wait
+   npm run db:migrate
+   npm run db:seed
+   npm run dev
+   ```
+
+3. No PC, abra `http://localhost:3000`. Para testar em um celular, inicie o app com `npm run dev -- --hostname 0.0.0.0`, conecte ambos à mesma rede e acesse `http://IP-DO-PC:3000` no celular. No Windows, o IPv4 da rede aparece em `ipconfig`. O firewall do PC precisa permitir a porta 3000 nessa rede privada. O MySQL fica vinculado à interface local.
+
+O relógio exibido e os horários informados usam São Paulo. Os instantes persistidos usam UTC. As credenciais abaixo são fictícias e destinadas ao banco de demonstração.
+
+## Contas de demonstração
+
+Senha para todas as contas: `PontoDemo#2026`.
+
+| Papel | Nome | E-mail |
+| --- | --- | --- |
+| Funcionária | Ana Beatriz Lima | `ana@ponto.example` |
+| Funcionário | Lucas Pereira | `lucas@ponto.example` |
+| Supervisora | Marina Costa | `marina@ponto.example` |
+| Responsável por ajustes | Rafael Nunes | `rafael@ponto.example` |
+
+## Roteiro no PC e no celular
+
+1. Entre como Ana em **Hoje**. Registre a entrada, inicie e encerre as pausas previstas e registre a saída. Em um dia de folga, a sequência tem entrada e saída. Para observar a proteção contra duplicidade, abra **Hoje** com Ana nos dois dispositivos antes de enviar a mesma batida nos dois.
+2. Em **Minha escala**, veja a quarta-feira da semana atual, com a alteração gerada pelo seed. No **Histórico**, escolha as datas da semana anterior para conferir as batidas originais e consideradas. Abra um dia e envie um ajuste para uma batida de sua escolha.
+3. Em uma sessão separada, entre como Marina. Em **Escalas da equipe**, selecione Ana e salve um turno ou uma folga. Reabra **Minha escala** como Ana para ver quem alterou e os horários anteriores e novos.
+4. Como Marina, abra **Resumo semanal** e navegue uma semana para trás. Veja a entrada sem saída de Ana na quinta-feira e o pedido pendente. Em **Ajustes**, decida o pedido e confira o resultado no resumo e no histórico de Ana.
+5. Entre como Rafael e decida o pedido de ajuste de entrada de Marina. A decisão aparece no histórico de Marina, mantendo o horário original. A fila de Marina mostra os pedidos dos funcionários da equipe.
+
+Use duas sessões de navegador ou o PC e o celular para trocar de papel sem perder a outra sessão. O seed prepara a semana atual e a anterior, e mantém as escalas já cadastradas ao ser executado novamente.
+
+## Verificação
+
+```sh
+npm run typecheck
+npm run build
+npm run test:integration
+```
+
+O teste de integração usa o MySQL configurado no `.env`, cria registros próprios e os remove ao terminar. Execute em um banco local de desenvolvimento já migrado. Consulte [PROGRESS.md](PROGRESS.md) para ver os resultados da implementação.
+
+Exportação de relatórios, envio de e-mails e integração com folha de pagamento ficam para versões futuras.
