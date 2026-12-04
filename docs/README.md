@@ -53,3 +53,16 @@ npm run test:integration
 O teste de integração usa o MySQL configurado no `.env`, cria registros próprios e os remove ao terminar. Execute em um banco local de desenvolvimento já migrado. Consulte [PROGRESS.md](PROGRESS.md) para ver os resultados da implementação.
 
 Exportação de relatórios, envio de e-mails e integração com folha de pagamento ficam para versões futuras.
+
+## Documentação do projeto
+
+Antes de alterar o projeto, leia em ordem o roteiro acima e os documentos a seguir.
+
+1. [Arquitetura](ARCHITECTURE.md)
+2. [Regras de negócio](BUSINESS_RULES.md)
+3. [Convenções](CONVENTIONS.md)
+4. [Progresso](PROGRESS.md)
+
+Codex, GitHub Copilot, Claude Code e Cursor têm instruções no repositório para seguir essa ordem. Ao concluir uma alteração, registre o resultado e as verificações em [Progresso](PROGRESS.md).
+
+O Codex carrega a configuração deste repositório em novas sessões de projetos marcados como confiáveis.

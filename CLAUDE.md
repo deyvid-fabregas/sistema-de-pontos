@@ -1,1 +1,0 @@
-Antes de alterar este repositório, leia ARCHITECTURE.md, BUSINESS_RULES.md, CONVENTIONS.md e PROGRESS.md. Ao terminar qualquer alteração, atualize PROGRESS.md com o que foi concluído, o que foi verificado e o que segue pendente.

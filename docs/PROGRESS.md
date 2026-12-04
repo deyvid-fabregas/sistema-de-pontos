@@ -1,6 +1,6 @@
 # Progresso
 
-- [x] Documentação de controle e instruções do repositório.
+- [x] Documentação de controle em docs/ e instruções de leitura prévia para Codex, GitHub Copilot, Claude Code e Cursor.
 - [x] MySQL 8.4 LTS no Compose, schema Prisma, migração versionada e seed fictício.
 - [x] Login por e-mail e senha, sessões e autorização por equipe no servidor.
 - [x] Tela Hoje, histórico por período e registro transacional contra duplicidade.
