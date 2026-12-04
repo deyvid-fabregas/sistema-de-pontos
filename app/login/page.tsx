@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "../../lib/auth";
 import { signIn } from "../actions";
+import { SubmitButton } from "./submit-button";
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   if (await currentUser()) redirect("/");
@@ -17,7 +18,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       <form action={signIn} className="grid gap-4">
         <label>E-mail<input name="email" type="email" autoComplete="username" maxLength={191} required /></label>
         <label>Senha<input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>
-        <button className="button">Entrar</button>
+        <SubmitButton />
       </form>
     </section>
   </main>;
