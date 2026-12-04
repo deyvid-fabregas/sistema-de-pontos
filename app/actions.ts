@@ -1,0 +1,64 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { db } from "../lib/db";
+import { logout, requireUser, startSession } from "../lib/auth";
+import { matchesPassword } from "../lib/password";
+import { changeShift, decideAdjustment, recordPunch, requestAdjustment } from "../lib/service";
+import { validDay } from "../lib/time";
+
+const value = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
+const positiveId = (input: string) => /^\d{1,10}$/.test(input) && Number(input) <= 2147483647 ? Number(input) : 0;
+
+export async function signIn(data: FormData) {
+  const email = value(data, "email").toLowerCase();
+  const password = data.get("password");
+  if (typeof password !== "string" || password.length > 128 || email.length > 191) redirect("/login?erro=1");
+  const user = await db.user.findUnique({ where: { email } });
+  if (!(await matchesPassword(password, user?.passwordHash)) || !user) redirect("/login?erro=1");
+  await startSession(user.id);
+  redirect("/");
+}
+
+export async function signOut() {
+  await logout();
+  redirect("/login");
+}
+
+export async function punch(data: FormData) {
+  const user = await requireUser();
+  if (user.role === "REVIEWER") redirect("/ajustes?aviso=denied");
+  const result = await recordPunch(user.id, value(data, "day"), value(data, "slot"));
+  redirect(`/?aviso=${result}`);
+}
+
+export async function saveShift(data: FormData) {
+  const user = await requireUser();
+  const day = value(data, "day");
+  const member = positiveId(value(data, "member"));
+  const result = await changeShift(user, member, day, value(data, "start"), value(data, "end"), value(data, "pauses"));
+  const back = new URLSearchParams({ aviso: result, pessoa: String(member) });
+  if (validDay(day)) back.set("semana", day);
+  redirect(`/equipe?${back}`);
+}
+
+export async function sendAdjustment(data: FormData) {
+  const user = await requireUser();
+  const day = value(data, "day");
+  const result = await requestAdjustment(user, day, value(data, "slot"), value(data, "operation"),
+    value(data, "localDay"), value(data, "time"), value(data, "reason"));
+  const back = new URLSearchParams({ aviso: result });
+  const from = value(data, "from");
+  const to = value(data, "to");
+  if (validDay(from) && validDay(to)) {
+    back.set("inicio", from);
+    back.set("fim", to);
+  }
+  redirect(`/historico?${back}`);
+}
+
+export async function reviewAdjustment(data: FormData) {
+  const actor = await requireUser();
+  const result = await decideAdjustment(actor, positiveId(value(data, "id")), value(data, "decision"));
+  redirect(`/ajustes?aviso=${result}`);
+}
