@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowLeft, ArrowRight, CalendarDays, CircleAlert, CircleCheck, Clock3, Inbox } from "lucide-react";
 import type { Role } from "@prisma/client";
 import type { Plan } from "../lib/work";
 import { breaks, label, slots } from "../lib/work";
@@ -30,9 +31,30 @@ const notices: Record<string, string> = {
 };
 
 export function Notice({ code }: { code?: string }) {
-  return typeof code === "string" && Object.hasOwn(notices, code)
-    ? <p role="status" className="rounded-xl border border-line bg-white px-4 py-3 text-sm font-semibold">{notices[code]}</p>
-    : null;
+  if (typeof code !== "string" || !Object.hasOwn(notices, code)) return null;
+  const success = ["team-created", "team-supervisor", "team-member", "account", "punch", "shift", "request", "decision"].includes(code);
+  const Icon = success ? CircleCheck : CircleAlert;
+  return <p role="status" className={success ? "warning border-emerald-200 bg-emerald-50 text-emerald-900" : "warning"}>
+    <Icon size={18} aria-hidden />{notices[code]}
+  </p>;
+}
+
+export function EmptyState({ children }: { children: React.ReactNode }) {
+  return <div className="flex items-center gap-3 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-3 text-sm text-muted">
+    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-slate-700"><Inbox size={18} aria-hidden /></span>
+    <p>{children}</p>
+  </div>;
+}
+
+const adjustmentStatus = {
+  PENDING: ["Pendente", "chip-pending"],
+  APPROVED: ["Aprovado", "chip-success"],
+  REJECTED: ["Recusado", "chip-danger"],
+} as const;
+
+export function AdjustmentStatus({ status }: { status: keyof typeof adjustmentStatus }) {
+  const [label, tone] = adjustmentStatus[status];
+  return <span className={"chip " + tone}>{label}</span>;
 }
 
 export function Heading({ title, description }: { title: string; description: string }) {
@@ -42,7 +64,7 @@ export function Heading({ title, description }: { title: string; description: st
 export function PlanDetails({ plan }: { plan?: Plan | null }) {
   if (!plan) return <span>Sem programação</span>;
   if (!plan.start) return <span>Folga</span>;
-  return <div className="grid gap-1"><strong>{plan.start}–{plan.end}{plan.end! < plan.start ? " (+1 dia)" : ""}</strong>
+  return <div className="grid gap-1 tabular-nums"><strong>{plan.start}–{plan.end}{plan.end! < plan.start ? " (+1 dia)" : ""}</strong>
     <span className="small">{breaks(plan).map(([from, to]) => `${from}–${to}`).join(" · ") || "Sem pausa prevista"}</span>
   </div>;
 }
@@ -60,10 +82,10 @@ export function WeekNav({ base, week, member, range }: {
     return `${base}?${query}`;
   };
   return <nav aria-label="Navegar por semanas" className="flex flex-wrap items-center gap-2">
-    <Link className="secondary" href={href(addDays(week[0], -7))} aria-label="Semana anterior">←</Link>
-    <span className="px-2 text-sm font-semibold">{shortDay(week[0])}–{shortDay(week[6])}/{week[6].slice(0, 4)}</span>
-    <Link className="secondary" href={href(addDays(week[0], 7))} aria-label="Próxima semana">→</Link>
-    <Link className="secondary" href={href(dayKey())}>Semana atual</Link>
+    <Link className="secondary" href={href(addDays(week[0], -7))} aria-label="Semana anterior"><ArrowLeft size={17} aria-hidden /></Link>
+    <span className="px-2 text-sm font-semibold tabular-nums">{shortDay(week[0])}–{shortDay(week[6])}/{week[6].slice(0, 4)}</span>
+    <Link className="secondary" href={href(addDays(week[0], 7))} aria-label="Próxima semana"><ArrowRight size={17} aria-hidden /></Link>
+    <Link className="secondary" href={href(dayKey())}><CalendarDays size={17} aria-hidden />Semana atual</Link>
   </nav>;
 }
 
@@ -72,11 +94,11 @@ export function DayLabel({ day }: { day: string }) {
 }
 
 export function Events({ events, day }: { events: Map<string, Date>; day: string }) {
-  if (!events.size) return <p className="small">Nenhuma batida.</p>;
+  if (!events.size) return <EmptyState>Nenhuma batida neste turno.</EmptyState>;
   return <dl className="grid gap-2">{slots.map(slot => {
     const at = events.get(slot);
-    return at ? <div key={slot} className="flex justify-between gap-3 border-b border-line pb-2 text-sm">
-      <dt>{label(slot)}</dt><dd className="font-semibold"><time dateTime={at.toISOString()}>{clock(at)}{dayKey(at) !== day && ` · ${shortDay(dayKey(at))}`}</time></dd>
+    return at ? <div key={slot} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg bg-stone-50 px-3 py-2.5 text-sm">
+      <dt className="flex items-center gap-2"><Clock3 size={15} className="shrink-0 text-slate-500" aria-hidden />{label(slot)}</dt><dd className="font-bold"><time dateTime={at.toISOString()}>{clock(at)}{dayKey(at) !== day && ` · ${shortDay(dayKey(at))}`}</time></dd>
     </div> : null;
   })}</dl>;
 }

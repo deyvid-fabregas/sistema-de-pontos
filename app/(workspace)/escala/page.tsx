@@ -14,8 +14,8 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {week.map(day => {
         const shift = shifts.find(item => item.day === day);
-        return <section key={day} className={`card grid content-start gap-3 ${shift?.edits.length ? "border-emerald-400 bg-emerald-50" : ""}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2><DayLabel day={day} /></h2>{shift?.edits.length ? <span className="chip">Escala alterada</span> : null}</div>
+        return <section key={day} className={`card grid content-start gap-3 ${shift?.edits.length ? "schedule-changed" : ""}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2><DayLabel day={day} /></h2>{shift?.edits.length ? <span className="chip chip-pending">Escala alterada</span> : null}</div>
           <PlanDetails plan={shift} />
           {shift?.edits.map((edit, index) => <details key={edit.id} open={index === 0}>
             <summary className="text-sm font-semibold">{edit.editor.name} · {shortDay(dayKey(edit.changedAt))} às {clock(edit.changedAt)}</summary>

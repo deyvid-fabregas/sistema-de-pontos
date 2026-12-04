@@ -4,7 +4,7 @@ import { managedTeams } from "../../../lib/service";
 import { historyRange, selectedWeek, timeHistory, weeklyShifts } from "../../../lib/views";
 import { saveShift } from "../../actions";
 import { PointHistory } from "../../point-history";
-import { DayLabel, Heading, Notice, PlanDetails, WeekNav } from "../../ui";
+import { DayLabel, EmptyState, Heading, Notice, PlanDetails, WeekNav } from "../../ui";
 import { createEmployee, linkEmployee, unlinkEmployee } from "./actions";
 
 export default async function TeamSchedule({ searchParams }: {
@@ -26,7 +26,7 @@ export default async function TeamSchedule({ searchParams }: {
   return <>
     <Heading title="Minha equipe" description="Gerencie funcionários e consulte escalas e batidas das equipes que você supervisiona." />
     <Notice code={query.aviso} />
-    {teams.length === 0 && <p className="card">Nenhuma equipe sob sua supervisão. O CEO pode atribuir uma equipe a você.</p>}
+    {teams.length === 0 && <EmptyState>Nenhuma equipe sob sua supervisão. O CEO pode atribuir uma equipe a você.</EmptyState>}
     {teams.map(team => <section key={team.id} className="card grid gap-4">
       <h2>{team.name}</h2>
       <details>
@@ -56,9 +56,9 @@ export default async function TeamSchedule({ searchParams }: {
             <button className="secondary" aria-label={`Remover ${person.name} da equipe ${team.name}`}>Remover da equipe</button>
           </form>
         </li>)}
-      </ul> : <p className="small">Nenhum funcionário vinculado a esta equipe.</p>}
+      </ul> : <EmptyState>Nenhum funcionário vinculado a esta equipe.</EmptyState>}
     </section>)}
-    {!member ? <p className="card">Nenhum integrante cadastrado nas suas equipes.</p> : <>
+    {!member ? <EmptyState>Nenhum integrante cadastrado nas suas equipes.</EmptyState> : <>
       <div className="card grid gap-4">
         <form action="/equipe" className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="semana" value={week[0]} />
@@ -73,11 +73,11 @@ export default async function TeamSchedule({ searchParams }: {
         <WeekNav base="/equipe" week={week} member={member.id} range={range} />
       </div>
       <p className="small">Informe pausas como 12:00-13:00, 15:00-15:15. Para marcar folga, deixe os três campos vazios.</p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {week.map(day => {
           const shift = shifts.find(item => item.day === day);
-          return <section key={day} className="card grid content-start gap-3">
-            <h2><DayLabel day={day} /></h2><PlanDetails plan={shift} />
+          return <section key={day} className={shift?.edits.length ? "card schedule-changed grid content-start gap-3" : "card grid content-start gap-3"}>
+            <h2><DayLabel day={day} /></h2>{shift?.edits.length ? <span className="chip chip-pending w-fit">Escala alterada</span> : null}<PlanDetails plan={shift} />
             <form action={saveShift} className="grid gap-3">
               <input type="hidden" name="day" value={day} /><input type="hidden" name="member" value={member.id} />
               <input type="hidden" name="inicio" value={range.from} /><input type="hidden" name="fim" value={range.to} />

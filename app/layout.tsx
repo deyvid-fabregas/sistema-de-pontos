@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/space-grotesk";
 import "./styles.css";
 
 export const metadata: Metadata = {
-  title: { default: "Ponto e Escala", template: "%s · Ponto e Escala" },
+  title: { default: "Gestão de Ponto & Escalas · Aécio Construtora", template: "%s · Aécio Construtora" },
   description: "Registro de jornada, escalas e ajustes de ponto.",
 };
 

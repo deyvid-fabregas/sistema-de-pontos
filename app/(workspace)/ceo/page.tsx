@@ -4,7 +4,7 @@ import { requireUser } from "../../../lib/auth";
 import { clock, dayKey, duration, shortDay } from "../../../lib/time";
 import { attendanceIssue, historyRange, selectedWeek, timeHistory, weeklyShifts } from "../../../lib/views";
 import { type Plan } from "../../../lib/work";
-import { DayLabel, Heading, Notice, PlanDetails, roleName } from "../../ui";
+import { DayLabel, EmptyState, Heading, Notice, PlanDetails, roleName } from "../../ui";
 import { addAccount, saveGlobalShift } from "./actions";
 import { PointHistory } from "../../point-history";
 import { TeamManagement } from "./teams";
@@ -32,7 +32,7 @@ export default async function Administration({ searchParams }: { searchParams: P
   const today = dayKey();
 
   return <>
-    <Heading title="Administração" description="Gerencie contas e escalas e consulte os registros de toda a empresa." />
+    <Heading title="Painel CEO" description="Gerencie contas e escalas e consulte os registros de toda a empresa." />
     <Notice code={query.aviso} />
     <TeamManagement people={people} teams={teams} />
     <section className="card grid gap-4">
@@ -52,7 +52,7 @@ export default async function Administration({ searchParams }: { searchParams: P
     <section className="card grid gap-4">
       <h2>Filtros de escalas e registros</h2>
       {range.invalid && <p role="alert" className="warning">Escolha um período de até 31 dias, com início anterior ou igual ao fim.</p>}
-      <form action="/ceo" className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <form action="/ceo" className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <label>Equipe<select name="equipe" defaultValue={team?.id ?? ""}><option value="">Todas as equipes</option>
           {teams.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>
@@ -69,11 +69,11 @@ export default async function Administration({ searchParams }: { searchParams: P
       <h2>Escalas e auditoria</h2>
       {!selected ? <p className="small">Selecione uma pessoa para consultar e editar a escala e ver as revisões.</p> : <>
         <p className="small">Informe pausas como 12:00-13:00, 15:00-15:15. Para marcar folga, deixe os horários e as pausas vazios.</p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {week.map(day => {
             const shift = shifts.find(item => item.day === day);
-            return <article key={day} className="card grid content-start gap-3">
-              <h3 className="font-bold"><DayLabel day={day} /></h3><PlanDetails plan={shift} />
+            return <article key={day} className={shift?.edits.length ? "card schedule-changed grid content-start gap-3" : "card grid content-start gap-3"}>
+              <h3 className="font-bold"><DayLabel day={day} /></h3>{shift?.edits.length ? <span className="chip chip-pending w-fit">Escala alterada</span> : null}<PlanDetails plan={shift} />
               <form action={saveGlobalShift} className="grid gap-3">
                 <input type="hidden" name="day" value={day} /><input type="hidden" name="member" value={selected.id} />
                 <input type="hidden" name="equipe" value={team?.id ?? ""} />
@@ -97,10 +97,10 @@ export default async function Administration({ searchParams }: { searchParams: P
     </section>
     <section className="grid gap-3">
       <h2>Resumo semanal</h2>
-      {filtered.length === 0 && <p className="small">Nenhuma conta corresponde aos filtros.</p>}
+      {filtered.length === 0 && <EmptyState>Nenhuma conta corresponde aos filtros.</EmptyState>}
       {filtered.map(person => <details key={person.id} className="card" open={filtered.length === 1}>
         <summary className="font-semibold">{person.name} · {roleName[person.role]}</summary>
-        <div className="mt-3 overflow-x-auto">
+        <div className="table-scroll mt-3" tabIndex={0} role="region" aria-label="Horas e pendências da semana">
           <table className="grid-table">
             <thead><tr><th scope="col">Dia</th><th scope="col">Previsto</th><th scope="col">Realizado</th><th scope="col">Situação</th></tr></thead>
             <tbody>{week.map(day => {
@@ -110,9 +110,9 @@ export default async function Administration({ searchParams }: { searchParams: P
                 <td className="whitespace-nowrap"><DayLabel day={day} /></td>
                 <td className="whitespace-nowrap">{view.plan?.start ? duration(view.expected) : "—"}</td>
                 <td className="whitespace-nowrap">{view.actual === null ? "—" : duration(view.actual)}</td>
-                <td>{issue && <span className="warning">{issue}</span>}
-                  {view.pending > 0 && <span className="chip">{view.pending} ajuste(s) pendente(s)</span>}
-                  {!issue && view.pending === 0 && "—"}</td>
+                <td><div className="flex flex-wrap gap-1">{issue && <span className="chip chip-danger">{issue}</span>}
+                  {view.pending > 0 && <span className="chip chip-pending">{view.pending} ajuste(s) pendente(s)</span>}
+                  {!issue && view.pending === 0 && <span className={view.actual === null ? "chip" : "chip chip-success"}>Sem pendências</span>}</div></td>
               </tr>;
             })}</tbody>
           </table>

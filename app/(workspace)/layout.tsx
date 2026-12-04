@@ -1,30 +1,40 @@
 import Link from "next/link";
+import { LogOut, UserRound } from "lucide-react";
 import { requireUser } from "../../lib/auth";
 import { signOut } from "../actions";
+import { Brand } from "../brand";
 import { roleName } from "../ui";
+import { Navigation, type Destination } from "./navigation";
 
 export default async function Workspace({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const links = [
-    ["/", "Hoje"], ["/historico", "Histórico"], ["/escala", "Minha escala"],
-    ...(user.role === "SUPERVISOR" ? [["/equipe", "Minha equipe"], ["/resumo", "Resumo semanal"]] : []),
-    ...(user.role === "SUPERVISOR" || user.role === "REVIEWER" ? [["/ajustes", "Ajustes"]] : []),
-    ...(user.role === "CEO" ? [["/ceo", "Administração"]] : []),
-  ];
+  const links: Destination[] = ["/", "/escala", "/historico"];
+  if (user.role === "SUPERVISOR") links.push("/equipe", "/resumo");
+  if (user.role === "SUPERVISOR" || user.role === "REVIEWER") links.push("/ajustes");
+  if (user.role === "CEO") links.push("/ceo");
+
+  const account = <div className="grid gap-3 border-t border-slate-700 pt-4">
+    <div className="flex items-center gap-3">
+      <UserRound size={19} className="shrink-0 text-amber-400" aria-hidden />
+      <div className="min-w-0 break-words"><p className="text-sm font-semibold text-white">{user.name}</p><p className="text-xs text-slate-300">{roleName[user.role]}</p></div>
+    </div>
+    <form action={signOut}><button className="sidebar-link w-full"><LogOut size={18} aria-hidden />Sair</button></form>
+  </div>;
+
   return <>
-    <a href="#conteudo" className="sr-only focus:not-sr-only">Ir para o conteúdo</a>
-    <header className="border-b border-line bg-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
-        <Link href="/" className="flex items-center gap-2 font-bold"><span aria-hidden className="grid size-8 place-items-center rounded-lg bg-accent text-white">◷</span>Ponto e Escala</Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <div><p className="text-sm font-semibold">{user.name}</p><p className="text-xs text-muted">{roleName[user.role]}</p></div>
-          <form action={signOut}><button className="secondary">Sair</button></form>
-        </div>
+    <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-white focus:p-3">Ir para o conteúdo</a>
+    <header className="workspace-sidebar">
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/" className="w-fit"><Brand /></Link>
+        {links.length === 4 && <form action={signOut} className="lg:hidden">
+          <button aria-label="Sair" className="sidebar-link px-2.5"><LogOut size={19} aria-hidden /></button>
+        </form>}
       </div>
-      <nav aria-label="Menu principal" className="mx-auto flex max-w-6xl flex-wrap gap-x-1 gap-y-1 px-4 pb-3 sm:px-8">
-        {links.map(([href, title]) => <Link key={href} href={href} className="rounded-lg px-2.5 py-2 text-sm font-semibold text-accent-dark hover:bg-mint">{title}</Link>)}
-      </nav>
+      <Navigation links={links}>{account}</Navigation>
+      <div className="mt-auto hidden lg:block">{account}</div>
     </header>
-    <main id="conteudo" className="mx-auto grid max-w-6xl gap-5 px-4 py-7 sm:gap-6 sm:px-8 sm:py-10">{children}</main>
+    <main id="conteudo" className="workspace-main">
+      <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-5 sm:gap-6">{children}</div>
+    </main>
   </>;
 }

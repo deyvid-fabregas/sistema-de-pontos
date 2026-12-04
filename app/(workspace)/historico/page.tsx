@@ -3,9 +3,7 @@ import { addDays, clock, dayKey, shortDay } from "../../../lib/time";
 import { label, slots } from "../../../lib/work";
 import { historyRange, timeHistory } from "../../../lib/views";
 import { sendAdjustment } from "../../actions";
-import { DayLabel, Events, Heading, Notice } from "../../ui";
-
-const statusLabel = { PENDING: "Pendente", APPROVED: "Aprovado", REJECTED: "Recusado" };
+import { AdjustmentStatus, DayLabel, Events, Heading, Notice } from "../../ui";
 
 export default async function History({ searchParams }: { searchParams: Promise<{ inicio?: string; fim?: string; aviso?: string }> }) {
   const user = await requireUser();
@@ -37,7 +35,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
             </div>
             {view.adjustments.length > 0 && <section className="grid gap-2"><h3 className="font-semibold">Pedidos de ajuste</h3>
               {view.adjustments.map(item => <div key={item.id} className="rounded-lg bg-paper p-3 text-sm">
-                <p className="font-semibold">{label(item.slot)} · {statusLabel[item.status]}</p>
+                <p className="flex flex-wrap items-center gap-2 font-semibold">{label(item.slot)}<AdjustmentStatus status={item.status} /></p>
                 <p>{item.proposedAt ? `${shortDay(dayKey(item.proposedAt))} às ${clock(item.proposedAt)}` : "Exclusão do cálculo"} · {item.reason}</p>
                 {item.decidedAt && <p className="small">{item.decidedBy?.name} · {shortDay(dayKey(item.decidedAt))} às {clock(item.decidedAt)}</p>}
               </div>)}

@@ -1,6 +1,6 @@
 import type { Prisma, Role } from "@prisma/client";
 import { db } from "./db";
-import { addDays, dayKey, validDay, weekOf } from "./time";
+import { addDays, dayKey, duration, validDay, weekOf } from "./time";
 import { effective, plannedTimes, workedMinutes } from "./work";
 
 export const selectedWeek = (value?: string) => weekOf(typeof value === "string" && validDay(value) ? value : dayKey());
@@ -11,6 +11,9 @@ export function attendanceIssue(role: Role, day: string, today: string, view: {
   if (view.events.has("IN") && !view.events.has("OUT")) return "Entrada sem saída";
   if (view.events.size && view.actual === null) return "Batidas incompletas";
   if (role !== "CEO" && day < today && view.expected > 0 && !view.events.size) return "Sem batidas";
+  if (view.actual !== null && view.actual < view.expected) {
+    return `Jornada abaixo do previsto · faltam ${duration(view.expected - view.actual)}`;
+  }
   return "";
 }
 

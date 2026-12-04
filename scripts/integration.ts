@@ -9,7 +9,7 @@ import { changeShift, decideAdjustment, entryRestriction, managedTeams, recordPu
 import { addDays, clock, dayKey, localInstant } from "../lib/time";
 import { addExistingEmployee, changeTeamSupervisor, createTeam, moveTeamMember, removeEmployee } from "../lib/teams";
 import { attendanceIssue, timeHistory } from "../lib/views";
-import { activeDay, parsePlan, plannedTimes } from "../lib/work";
+import { activeDay, parsePlan, plannedTimes, workedMinutes } from "../lib/work";
 
 async function run() {
   const reference = randomUUID();
@@ -45,6 +45,15 @@ async function run() {
     const absence = { events: new Map<string, Date>(), expected: 480, actual: null };
     assert.equal(attendanceIssue("CEO", past, today, absence), "");
     assert.equal(attendanceIssue("EMPLOYEE", past, today, absence), "Sem batidas");
+    const shortWorkday = new Map([
+      ["IN", localInstant(today, "08:00")!],
+      ["OUT", localInstant(today, "08:03")!],
+    ]);
+    const shortView = { events: shortWorkday, expected: 480, actual: workedMinutes(shortWorkday) };
+    assert.equal(shortView.actual, 3);
+    assert.equal(attendanceIssue("EMPLOYEE", today, today, shortView), "Jornada abaixo do previsto · faltam 7h 57min");
+    assert.equal(attendanceIssue("EMPLOYEE", today, today, { ...shortView, expected: 3 }), "");
+    assert.equal(attendanceIssue("CEO", today, today, { ...shortView, expected: 0 }), "");
     const plan = parsePlan("08:00", "17:00", "");
     for (const role of ["EMPLOYEE", "SUPERVISOR", "REVIEWER"] as const) {
       assert.deepEqual(entryRestriction(role, today, plan, localInstant(today, "07:49")!), { code: "early", release: "07:50" });

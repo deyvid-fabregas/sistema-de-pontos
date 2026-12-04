@@ -1,35 +1,61 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #142826;
-  --color-muted: #4e655f;
-  --color-line: #d8e5df;
-  --color-paper: #f4f8f5;
-  --color-accent: #05634d;
-  --color-accent-dark: #064639;
-  --color-mint: #e0f4e9;
-  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --color-line: #e7e5e4;
+  --color-paper: #fafaf9;
+  --color-accent: #92400e;
+  --font-sans: "Manrope Variable", system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", system-ui, sans-serif;
 }
 
 @layer base {
   body { @apply bg-paper text-ink antialiased; }
   a, button, summary { @apply cursor-pointer; }
-  :focus-visible { @apply outline-2 outline-offset-4 outline-accent; }
-  label { @apply grid gap-1.5 text-sm font-semibold; }
-  input, select, textarea { @apply min-w-0 w-full rounded-lg border border-line bg-white px-3 py-2 text-base font-normal text-ink; }
+  :focus-visible { @apply outline-2 outline-offset-4 outline-amber-600; }
+  label { @apply grid min-w-0 gap-1.5 text-sm font-bold; }
+  input, select, textarea { @apply min-h-11 min-w-0 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-base font-normal text-ink; }
   input[type="date"], input[type="time"] { max-width: 100%; }
-  h1 { @apply text-3xl font-bold tracking-tight sm:text-4xl; }
-  h2 { @apply text-xl font-bold tracking-tight; }
+  time, input[type="date"], input[type="time"] { @apply tabular-nums; }
+  h1 { @apply font-display text-3xl font-bold tracking-tight sm:text-4xl; }
+  h2 { @apply font-display text-xl font-bold tracking-tight; }
 }
 
 @layer components {
-  .card { @apply rounded-2xl border border-line bg-white p-5 sm:p-6; }
-  .button { @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark; }
-  .secondary { @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold text-ink hover:bg-mint; }
-  .chip { @apply inline-flex rounded-full bg-mint px-2.5 py-1 text-xs font-semibold text-accent-dark; }
-  .warning { @apply rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950; }
+  .card { @apply min-w-0 rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-6; }
+  .button, .secondary { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-extrabold transition-colors; }
+  .button { @apply bg-amber-600 text-slate-950 hover:bg-amber-700 hover:text-white; }
+  .button-dark { @apply border border-slate-600 bg-slate-800 text-white hover:bg-slate-700; }
+  .button-danger { @apply bg-rose-600 text-white hover:bg-rose-700; }
+  .secondary { @apply border border-line bg-white text-ink hover:bg-stone-100; }
+  .punch-button { @apply min-h-14 w-full text-base sm:w-auto; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-2.5 py-1 text-xs font-bold text-slate-800; }
+  .chip-pending { @apply bg-amber-100 text-amber-950; }
+  .chip-success { @apply bg-emerald-100 text-emerald-900; }
+  .chip-danger { @apply bg-rose-100 text-rose-900; }
+  .warning { @apply flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-950; }
+  .warning svg { @apply shrink-0; }
   .small { @apply text-sm text-muted; }
-  .grid-table { @apply w-full border-collapse text-left text-sm; }
-  .grid-table th { @apply bg-paper px-3 py-3 font-semibold; }
+  .grid-table { @apply w-full min-w-96 border-separate border-spacing-0 text-left text-sm tabular-nums; }
+  .grid-table th { @apply bg-stone-100 px-3 py-3 text-xs font-extrabold text-slate-700; }
   .grid-table td { @apply border-b border-line px-3 py-3 align-top; }
+  .grid-table tbody tr:hover { @apply bg-stone-50; }
+  .table-scroll { @apply min-w-0 overflow-x-auto rounded-xl border border-stone-200; }
+  .table-scroll tr:last-child td { @apply border-b-0; }
+  .schedule-changed { @apply border-amber-300 bg-amber-50/60; }
+  .hero { background: linear-gradient(130deg, #0f172a 40%, #26354b); }
+  .workspace-sidebar { @apply z-30 flex flex-col gap-8 bg-slate-900 px-4 py-3.5 lg:fixed lg:inset-y-0 lg:left-0 lg:w-60 lg:overflow-y-auto lg:px-5 lg:py-7; }
+  .workspace-main { @apply px-4 pt-6 sm:px-8 lg:ml-60 lg:py-9; padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+  .sidebar-link { @apply flex min-h-11 min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-sm font-bold text-slate-200 hover:bg-slate-800 hover:text-white; }
+  .sidebar-link[aria-current="page"] { @apply bg-amber-500 text-slate-950; }
+  .bottom-nav { @apply fixed inset-x-0 bottom-0 grid grid-cols-4 border-t border-stone-200 bg-white px-2 pt-1 shadow-lg; padding-bottom: calc(0.25rem + env(safe-area-inset-bottom)); }
+  .bottom-link { @apply flex min-h-13 flex-col items-center justify-center gap-1 rounded-xl text-[0.7rem] font-extrabold text-slate-700; }
+  .bottom-link[aria-current="page"], .bottom-link[aria-expanded="true"] { @apply bg-amber-50 text-amber-950; }
+  .bottom-menu { @apply fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] max-h-[60dvh] space-y-2 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-3 shadow-xl; }
+  .login-panel { background: linear-gradient(145deg, #0f172a 55%, #253149); }
+}
+
+@media (min-width: 64rem) {
+  .workspace-main { padding-bottom: 2.25rem; }
 }

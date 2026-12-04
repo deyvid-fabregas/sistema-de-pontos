@@ -24,4 +24,9 @@
 - [x] Build de produção, lint, integração no MySQL local e fluxos HTTP de criação de equipe, gestão de funcionários, transferência e troca de liderança. Os testes confirmaram que o acesso acompanha a equipe atual e que as batidas originais são preservadas.
 - [ ] Execução pelo Docker Compose e teste em celular físico. O ambiente de verificação não tinha Docker nem acesso a um celular. O banco de teste rodou com o MySQL portátil para Windows.
 
+- [x] Identidade visual da Aécio Construtora aplicada ao login e à área autenticada, com navegação por perfil, relógio em tempo real na tela Hoje, ícones Lucide e estados visuais para escalas, históricos e relatórios. Padrões documentados em [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md).
+- [x] Build de produção em cópia isolada para evitar o bloqueio da DLL do Prisma pelo servidor de desenvolvimento. Verificação em Chrome a 375 e 1440 px com as contas de demonstração dos quatro perfis, incluindo navegação mobile e atualização do relógio.
+
+- [x] Resumo semanal e Painel CEO sinalizam jornadas encerradas com duração abaixo da prevista e exibem o tempo faltante. A verificação de regressão cobre 3 minutos realizados de 8 horas previstas.
+
 Exportação de relatórios, envio de e-mails e integração com folha de pagamento ficam fora da v1.
