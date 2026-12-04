@@ -5,11 +5,11 @@ import { roleName } from "../ui";
 
 export default async function Workspace({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const personal = user.role !== "REVIEWER";
   const links = [
-    ...(personal ? [["/", "Hoje"], ["/historico", "Histórico"], ["/escala", "Minha escala"]] : []),
+    ["/", "Hoje"], ["/historico", "Histórico"], ["/escala", "Minha escala"],
     ...(user.role === "SUPERVISOR" ? [["/equipe", "Escalas da equipe"], ["/resumo", "Resumo semanal"]] : []),
-    ...(user.role !== "EMPLOYEE" ? [["/ajustes", "Ajustes"]] : []),
+    ...(user.role === "SUPERVISOR" || user.role === "REVIEWER" ? [["/ajustes", "Ajustes"]] : []),
+    ...(user.role === "CEO" ? [["/ceo", "Administração"]] : []),
   ];
   return <>
     <a href="#conteudo" className="sr-only focus:not-sr-only">Ir para o conteúdo</a>

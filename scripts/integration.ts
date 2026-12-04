@@ -2,11 +2,12 @@ import "dotenv/config";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Role } from "@prisma/client";
+import { administrationDirectory, createAccount } from "../lib/administration";
 import { db } from "../lib/db";
 import { hashPassword, matchesPassword } from "../lib/password";
-import { changeShift, decideAdjustment, managedTeams, recordPunch, requestAdjustment, reviewQueue } from "../lib/service";
-import { addDays, dayKey, localInstant } from "../lib/time";
-import { timeHistory } from "../lib/views";
+import { changeShift, decideAdjustment, entryRestriction, managedTeams, recordPunch, requestAdjustment, reviewQueue } from "../lib/service";
+import { addDays, clock, dayKey, localInstant } from "../lib/time";
+import { attendanceIssue, timeHistory } from "../lib/views";
 import { activeDay, parsePlan, plannedTimes } from "../lib/work";
 
 async function run() {
@@ -33,12 +34,45 @@ async function run() {
     const supervisor = await create("SUPERVISOR", 2);
     const reviewer = await create("REVIEWER", 3);
     const outsider = await create("SUPERVISOR", 4);
+    const ceo = await create("CEO", 5);
     const team = await db.team.create({ data: { name: reference, supervisorId: supervisor.id, reviewerId: reviewer.id } });
     teams.push(team.id);
     await db.user.updateMany({ where: { id: { in: [employee.id, supervisor.id] } }, data: { teamId: team.id } });
 
     const today = dayKey();
     const past = addDays(today, -2);
+    const absence = { events: new Map<string, Date>(), expected: 480, actual: null };
+    assert.equal(attendanceIssue("CEO", past, today, absence), "");
+    assert.equal(attendanceIssue("EMPLOYEE", past, today, absence), "Sem batidas");
+    const plan = parsePlan("08:00", "17:00", "");
+    for (const role of ["EMPLOYEE", "SUPERVISOR", "REVIEWER"] as const) {
+      assert.deepEqual(entryRestriction(role, today, plan, localInstant(today, "07:49")!), { code: "early", release: "07:50" });
+      assert.equal(entryRestriction(role, today, plan, localInstant(today, "07:50")!), null);
+      assert.deepEqual(entryRestriction(role, today, parsePlan("", "", ""), new Date()), { code: "no-shift" });
+    }
+    assert.equal(entryRestriction("CEO", today, plan, localInstant(today, "07:00")!), null);
+    assert.deepEqual(await recordPunch(employee.id, today, "IN"), { code: "no-shift" });
+    assert.deepEqual(await recordPunch(reviewer.id, today, "IN"), { code: "no-shift" });
+    if (clock(new Date()) < "23:48") {
+      assert.equal(await changeShift(ceo, outsider.id, today, "23:59", "06:00", ""), "shift");
+      assert.deepEqual(await recordPunch(outsider.id, today, "IN"), { code: "early", release: "23:49" });
+      assert.equal(await db.punch.count({ where: { userId: outsider.id, day: today } }), 0);
+    }
+    assert.equal(await recordPunch(ceo.id, today, "IN"), "punch");
+    assert.equal(await recordPunch(ceo.id, today, "OUT"), "punch");
+    assert.equal(await administrationDirectory(outsider), null);
+    assert.ok((await administrationDirectory(ceo))?.people.some(person => person.id === reviewer.id));
+    const newEmail = `${reference}-account@test.example`;
+    assert.equal(await createAccount(supervisor, "Conta de Teste", newEmail, password, "CEO", null), "denied");
+    assert.equal(await createAccount(ceo, "Conta de Teste", newEmail, password, "EMPLOYEE", team.id), "account");
+    const created = await db.user.findUniqueOrThrow({ where: { email: newEmail } });
+    ids.push(created.id);
+    assert.equal(created.teamId, team.id);
+    assert.equal(await matchesPassword(password, created.passwordHash), true);
+    assert.equal(await createAccount(ceo, "Conta de Teste", newEmail, password, "EMPLOYEE", team.id), "email-used");
+    assert.equal(await changeShift(ceo, reviewer.id, today, "00:00", "23:59", ""), "shift");
+    assert.equal((await db.shiftEdit.findFirst({ where: { shift: { userId: reviewer.id, day: today } } }))?.editorId, ceo.id);
+    assert.equal(await recordPunch(reviewer.id, today, "IN"), "punch");
     assert.equal((await managedTeams(outsider)).length, 0);
     assert.equal(await changeShift(outsider, employee.id, today, "08:00", "17:00", "12:00-13:00"), "denied");
     assert.equal(await changeShift(supervisor, employee.id, today, "08:00", "17:00", "12:00-13:00"), "shift");
@@ -47,6 +81,7 @@ async function run() {
     assert.equal(audits.length, 2);
     assert.equal(audits[1].editorId, supervisor.id);
     assert.deepEqual(audits[1].before, { start: "08:00", end: "17:00", pauses: "12:00-13:00" });
+    assert.equal(await changeShift(ceo, employee.id, today, "00:00", "18:00", "12:00-13:00"), "shift");
 
     assert.equal(await recordPunch(employee.id, today, "OUT"), "stale");
     const concurrent = await Promise.all([recordPunch(employee.id, today, "IN"), recordPunch(employee.id, today, "IN")]);
@@ -62,6 +97,7 @@ async function run() {
     assert.ok(employeeRequest);
     assert.equal(await decideAdjustment(outsider, employeeRequest.id, "APPROVED"), "denied");
     assert.equal(await decideAdjustment(reviewer, employeeRequest.id, "APPROVED"), "denied");
+    assert.equal(await decideAdjustment(ceo, employeeRequest.id, "APPROVED"), "denied");
     assert.equal(await decideAdjustment(supervisor, employeeRequest.id, "APPROVED"), "decision");
     assert.equal(await decideAdjustment(supervisor, employeeRequest.id, "REJECTED"), "stale");
     assert.equal(await requestAdjustment(employee, past, "OUT", "set", past, "17:00", "Registrar a saída esquecida"), "request");
@@ -80,7 +116,7 @@ async function run() {
     assert.equal(await decideAdjustment(supervisor, escalation.id, "APPROVED"), "denied");
     assert.equal(await decideAdjustment(reviewer, escalation.id, "REJECTED"), "decision");
     assert.equal((await db.adjustment.findUnique({ where: { id: escalation.id } }))?.status, "REJECTED");
-    console.log("Integração OK: senha, escopo de equipe, auditoria, concorrência, jornada, correções e encaminhamento.");
+    console.log("Integração OK: contas CEO, permissões, entrada, auditoria, concorrência, jornada, correções e encaminhamento.");
   } finally {
     await db.$transaction([
       db.adjustment.deleteMany({ where: { userId: { in: ids } } }),

@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { requireUser } from "../../../lib/auth";
 import { addDays, clock, dayKey, shortDay } from "../../../lib/time";
 import { label, slots } from "../../../lib/work";
@@ -10,7 +9,6 @@ const statusLabel = { PENDING: "Pendente", APPROVED: "Aprovado", REJECTED: "Recu
 
 export default async function History({ searchParams }: { searchParams: Promise<{ inicio?: string; fim?: string; aviso?: string }> }) {
   const user = await requireUser();
-  if (user.role === "REVIEWER") redirect("/ajustes");
   const { inicio, fim, aviso } = await searchParams;
   const { from, to, invalid } = historyRange(inicio, fim);
   const data = await timeHistory([user.id], from, to);
@@ -44,7 +42,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
                 {item.decidedAt && <p className="small">{item.decidedBy?.name} · {shortDay(dayKey(item.decidedAt))} às {clock(item.decidedAt)}</p>}
               </div>)}
             </section>}
-            {day <= today && <details className="rounded-xl border border-line p-3">
+            {day <= today && (user.role === "EMPLOYEE" || user.role === "SUPERVISOR") && <details className="rounded-xl border border-line p-3">
               <summary className="font-semibold text-accent">Solicitar correção</summary>
               <form action={sendAdjustment} className="mt-4 grid gap-3">
                 <input type="hidden" name="day" value={day} /><input type="hidden" name="from" value={from} /><input type="hidden" name="to" value={to} />

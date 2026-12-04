@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "../../../lib/auth";
 import { managedTeams } from "../../../lib/service";
 import { dayKey, duration } from "../../../lib/time";
-import { selectedWeek, timeHistory } from "../../../lib/views";
+import { attendanceIssue, selectedWeek, timeHistory } from "../../../lib/views";
 import { DayLabel, Heading, WeekNav } from "../../ui";
 
 export default async function Summary({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
@@ -25,10 +25,7 @@ export default async function Summary({ searchParams }: { searchParams: Promise<
             <thead><tr><th scope="col">Dia</th><th scope="col">Previsto</th><th scope="col">Realizado</th><th scope="col">Situação</th></tr></thead>
             <tbody>{week.map(day => {
               const view = data(person.id, day);
-              let incident = "";
-              if (view.events.has("IN") && !view.events.has("OUT")) incident = "Entrada sem saída";
-              else if (view.events.size && view.actual === null) incident = "Batidas incompletas";
-              else if (day < today && view.expected > 0 && !view.events.size) incident = "Sem batidas";
+              const incident = attendanceIssue(person.role, day, today, view);
               return <tr key={day}><td className="whitespace-nowrap"><DayLabel day={day} /></td>
                 <td className="whitespace-nowrap">{duration(view.expected)}</td><td className="whitespace-nowrap">{view.actual === null ? "—" : duration(view.actual)}</td>
                 <td><div className="flex flex-wrap gap-1">

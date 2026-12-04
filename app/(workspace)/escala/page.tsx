@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { requireUser } from "../../../lib/auth";
 import { clock, dayKey, shortDay } from "../../../lib/time";
 import { selectedWeek, weeklyShifts } from "../../../lib/views";
@@ -7,7 +6,6 @@ import { DayLabel, Heading, PlanDetails, WeekNav } from "../../ui";
 
 export default async function Schedule({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
   const user = await requireUser();
-  if (user.role === "REVIEWER") redirect("/ajustes");
   const week = selectedWeek((await searchParams).semana);
   const shifts = await weeklyShifts(user.id, week);
   return <>

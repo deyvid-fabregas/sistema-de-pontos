@@ -1,7 +1,7 @@
 import { Prisma, type Role } from "@prisma/client";
 import { db } from "./db";
-import { activeDay, effective, nextSlot, parsePlan, plannedTimes, slots, validSequence } from "./work";
-import { addDays, dayKey, localInstant, validClock, validDay } from "./time";
+import { activeDay, effective, nextSlot, parsePlan, plannedTimes, slots, validSequence, type Plan } from "./work";
+import { addDays, clock, dayKey, localInstant, validClock, validDay } from "./time";
 
 export type Actor = { id: number; role: Role };
 const person = { id: true, name: true, role: true, teamId: true } as const;
@@ -51,6 +51,12 @@ export function recordPunch(userId: number, day: string, slot: string) {
     const now = new Date();
     const state = await todayState(tx, userId, now);
     if (state.day !== day || state.next !== slot || state.alreadyRecorded) return "stale";
+    if (slot === "IN") {
+      const user = await tx.user.findUnique({ where: { id: userId }, select: { role: true } });
+      if (!user) return "denied";
+      const restriction = entryRestriction(user.role, day, state.plan, now);
+      if (restriction) return restriction;
+    }
     state.events.set(slot, now);
     if (!validSequence(state.events)) return "sequence";
     await tx.punch.create({ data: { userId, day, slot, at: now } });
@@ -58,14 +64,24 @@ export function recordPunch(userId: number, day: string, slot: string) {
   });
 }
 
+export function entryRestriction(role: Role, day: string, plan: Plan | null | undefined, now: Date) {
+  if (role === "CEO") return null;
+  const schedule = plannedTimes(day, plan);
+  if (!schedule) return { code: "no-shift" } as const;
+  const releaseAt = new Date(schedule.start.getTime() - 10 * 60000);
+  return now < releaseAt ? { code: "early", release: clock(releaseAt) } as const : null;
+}
+
 export function changeShift(actor: Actor, userId: number, day: string, start: string, end: string, pauses: string) {
   const plan = parsePlan(start, end, pauses);
+  if (actor.role !== "SUPERVISOR" && actor.role !== "CEO") return Promise.resolve("denied");
   if (!validDay(day) || !plan || (plan.start && !plannedTimes(day, plan))) return Promise.resolve("invalid");
   return locked(userId, async tx => {
     const member = await tx.user.findFirst({
-      where: { id: userId, team: { supervisorId: actor.id } }, select: { id: true },
+      where: { id: userId, ...(actor.role === "CEO" ? {} : { team: { supervisorId: actor.id }, role: { not: "CEO" } }) },
+      select: { id: true },
     });
-    if (actor.role !== "SUPERVISOR" || !member) return "denied";
+    if (!member) return "denied";
     const key = { userId, day };
     const existing = await tx.shift.findUnique({ where: { userId_day: key } });
     if (existing && existing.start === plan.start && existing.end === plan.end && existing.pauses === plan.pauses) return "unchanged";
@@ -124,12 +140,12 @@ export function managedTeams(actor: Actor) {
   if (actor.role !== "SUPERVISOR") return Promise.resolve([]);
   return db.team.findMany({
     where: { supervisorId: actor.id }, orderBy: { name: "asc" },
-    include: { members: { select: person, orderBy: { name: "asc" } } },
+    include: { members: { where: { role: { not: "CEO" } }, select: person, orderBy: { name: "asc" } } },
   });
 }
 
 export function reviewQueue(actor: Actor) {
-  if (actor.role === "EMPLOYEE") return Promise.resolve([]);
+  if (actor.role !== "SUPERVISOR" && actor.role !== "REVIEWER") return Promise.resolve([]);
   const users: Prisma.UserWhereInput = actor.role === "SUPERVISOR"
     ? { role: "EMPLOYEE", team: { supervisorId: actor.id } }
     : { role: "SUPERVISOR", team: { reviewerId: actor.id } };

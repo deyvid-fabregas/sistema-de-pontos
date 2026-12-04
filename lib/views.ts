@@ -1,8 +1,18 @@
+import type { Role } from "@prisma/client";
 import { db } from "./db";
 import { addDays, dayKey, validDay, weekOf } from "./time";
 import { effective, plannedTimes, workedMinutes } from "./work";
 
 export const selectedWeek = (value?: string) => weekOf(typeof value === "string" && validDay(value) ? value : dayKey());
+
+export function attendanceIssue(role: Role, day: string, today: string, view: {
+  events: Map<string, Date>; expected: number; actual: number | null;
+}) {
+  if (view.events.has("IN") && !view.events.has("OUT")) return "Entrada sem saída";
+  if (view.events.size && view.actual === null) return "Batidas incompletas";
+  if (role !== "CEO" && day < today && view.expected > 0 && !view.events.size) return "Sem batidas";
+  return "";
+}
 
 export async function weeklyShifts(userId: number, week: string[]) {
   return db.shift.findMany({
@@ -19,6 +29,17 @@ export function historyRange(start?: string, end?: string) {
   return { from, to, invalid: false };
 }
 
+function indexByPersonAndDay<T extends { userId: number; day: string }>(items: T[]) {
+  const index = new Map<string, T[]>();
+  for (const item of items) {
+    const key = `${item.userId}:${item.day}`;
+    const group = index.get(key);
+    if (group) group.push(item);
+    else index.set(key, [item]);
+  }
+  return index;
+}
+
 export async function timeHistory(userIds: number[], from: string, to: string) {
   const where = { userId: { in: userIds }, day: { gte: from, lte: to } };
   const [shifts, punches, requests] = await Promise.all([
@@ -29,10 +50,14 @@ export async function timeHistory(userIds: number[], from: string, to: string) {
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
   ]);
+  const byShift = indexByPersonAndDay(shifts);
+  const byPunch = indexByPersonAndDay(punches);
+  const byRequest = indexByPersonAndDay(requests);
   return (userId: number, day: string) => {
-    const plan = shifts.find(shift => shift.userId === userId && shift.day === day);
-    const originals = punches.filter(punch => punch.userId === userId && punch.day === day);
-    const adjustments = requests.filter(item => item.userId === userId && item.day === day);
+    const key = `${userId}:${day}`;
+    const plan = byShift.get(key)?.[0];
+    const originals = byPunch.get(key) ?? [];
+    const adjustments = byRequest.get(key) ?? [];
     const events = effective(originals, adjustments);
     return {
       plan, originals, adjustments, events, expected: plannedTimes(day, plan)?.worked ?? 0,

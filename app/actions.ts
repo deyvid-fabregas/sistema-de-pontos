@@ -27,9 +27,11 @@ export async function signOut() {
 
 export async function punch(data: FormData) {
   const user = await requireUser();
-  if (user.role === "REVIEWER") redirect("/ajustes?aviso=denied");
   const result = await recordPunch(user.id, value(data, "day"), value(data, "slot"));
-  redirect(`/?aviso=${result}`);
+  if (typeof result === "string") redirect(`/?aviso=${result}`);
+  const back = new URLSearchParams({ aviso: result.code });
+  if (result.code === "early") back.set("liberacao", result.release);
+  redirect(`/?${back}`);
 }
 
 export async function saveShift(data: FormData) {

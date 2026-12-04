@@ -14,6 +14,11 @@
 - [x] Ambiente local: Node.js e TypeScript verificados com `npm run typecheck`; extensões Prisma, Even Better TOML e YAML instaladas e confirmadas no VS Code.
 - [x] Ambiente local: MySQL 8.4 portátil iniciado em localhost, migração aplicada e dados de demonstração carregados; aplicação e login de demonstração verificados no navegador.
 - [x] Login: indicador de envio e bloqueio de cliques repetidos; verificados estado pendente, aviso para credenciais inválidas, acesso com conta de demonstração e tipos TypeScript. Usuário confirmou acesso no Chrome após atualizar.
+- [x] Perfil CEO, conta de demonstração e painel protegido para cadastro de contas, gestão global de escalas e consulta de registros e ajustes.
+- [x] Trava de entrada de dez minutos no servidor e bloqueio sem turno nos três perfis operacionais. O CEO pode registrar ponto sem escala e fica isento de pendências por ausência.
+- [x] Build de produção, seed e integração no MySQL 8.4.13 isolado. A migração do CEO preservou uma conta anterior e o Prisma confirmou a correspondência entre schema e banco.
+- [x] Fluxos HTTP no build de produção: login, acesso negado à administração, criação de conta, edição global de escala, ponto opcional do CEO e bloqueio operacional com horário de liberação. A auditoria inicial confirmou que o indicador de envio do login e a migração anterior foram preservados.
+- [x] `npm run lint` executado sem avisos ou erros no código da aplicação, Prisma e scripts.
 - [ ] Execução pelo Docker Compose e teste em celular físico. O ambiente de verificação não tinha Docker nem acesso a um celular. O banco de teste rodou com o MySQL portátil para Windows.
 
 Exportação de relatórios, envio de e-mails e integração com folha de pagamento ficam fora da v1.

@@ -5,10 +5,13 @@ import { breaks, label, slots } from "../lib/work";
 import { addDays, clock, dayKey, shortDay, weekday } from "../lib/time";
 
 export const roleName: Record<Role, string> = {
-  EMPLOYEE: "Funcionário", SUPERVISOR: "Supervisor", REVIEWER: "Responsável por ajustes",
+  EMPLOYEE: "Funcionário", SUPERVISOR: "Supervisor", REVIEWER: "Responsável por ajustes", CEO: "CEO",
 };
 
 const notices: Record<string, string> = {
+  "no-shift": "Entrada bloqueada porque não há turno previsto para hoje.",
+  "account": "Conta criada.",
+  "email-used": "Já existe uma conta com esse e-mail.",
   punch: "Batida registrada.",
   shift: "Escala atualizada.",
   request: "Pedido de ajuste enviado.",

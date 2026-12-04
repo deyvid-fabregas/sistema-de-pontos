@@ -10,7 +10,7 @@ const statuses = { PENDING: "Pendente", APPROVED: "Aprovado", REJECTED: "Recusad
 
 export default async function Adjustments({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
   const user = await requireUser();
-  if (user.role === "EMPLOYEE") redirect("/");
+  if (user.role !== "SUPERVISOR" && user.role !== "REVIEWER") redirect("/");
   const items = await reviewQueue(user);
   const { aviso } = await searchParams;
   return <>

@@ -11,6 +11,7 @@ enum Role {
   EMPLOYEE
   SUPERVISOR
   REVIEWER
+  CEO
 }
 
 enum Status {

@@ -1,0 +1,34 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createAccount } from "../../../lib/administration";
+import { requireUser } from "../../../lib/auth";
+import { changeShift } from "../../../lib/service";
+import { validDay } from "../../../lib/time";
+
+const field = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
+const id = (value: string) => /^\d{1,10}$/.test(value) && Number(value) <= 2147483647 ? Number(value) : 0;
+
+export async function addAccount(data: FormData) {
+  const actor = await requireUser();
+  if (actor.role !== "CEO") redirect("/");
+  const team = field(data, "team");
+  const result = await createAccount(actor, field(data, "name"), field(data, "email").toLowerCase(),
+    data.get("password"), field(data, "role"), team ? id(team) : null);
+  redirect(`/ceo?aviso=${result}`);
+}
+
+export async function saveGlobalShift(data: FormData) {
+  const actor = await requireUser();
+  if (actor.role !== "CEO") redirect("/");
+  const member = id(field(data, "member"));
+  const day = field(data, "day");
+  const result = await changeShift(actor, member, day, field(data, "start"), field(data, "end"), field(data, "pauses"));
+  const back = new URLSearchParams({ aviso: result, pessoa: String(member) });
+  if (validDay(day)) back.set("semana", day);
+  for (const key of ["equipe", "inicio", "fim"]) {
+    const value = field(data, key);
+    if (key === "equipe" ? id(value) > 0 : validDay(value)) back.set(key, value);
+  }
+  redirect(`/ceo?${back}#escalas`);
+}

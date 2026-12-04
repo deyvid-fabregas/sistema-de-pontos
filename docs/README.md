@@ -4,7 +4,7 @@ Sistema de ponto e escala em português do Brasil, com Next.js App Router, React
 
 ## Rodar localmente
 
-Pré-requisitos: Node.js 22 ou superior, npm e Docker com Compose.
+Pré-requisitos: Node.js 22.13 ou mais recente na série 22, ou Node.js 24 ou superior, com npm e Docker Compose.
 
 1. Copie `.env.example` para `.env`. No PowerShell, use `Copy-Item .env.example .env`. No Linux ou macOS, use `cp .env.example .env`.
 2. Instale as dependências e suba o banco:
@@ -31,14 +31,16 @@ Senha para todas as contas: `PontoDemo#2026`.
 | Funcionário | Lucas Pereira | `lucas@ponto.example` |
 | Supervisora | Marina Costa | `marina@ponto.example` |
 | Responsável por ajustes | Rafael Nunes | `rafael@ponto.example` |
+| CEO | Helena Duarte | `ceo@ponto.example` |
 
 ## Roteiro no PC e no celular
 
-1. Entre como Ana em **Hoje**. Registre a entrada, inicie e encerre as pausas previstas e registre a saída. Em um dia de folga, a sequência tem entrada e saída. Para observar a proteção contra duplicidade, abra **Hoje** com Ana nos dois dispositivos antes de enviar a mesma batida nos dois.
+1. Entre como Ana em **Hoje**. Em dia de trabalho, registre a entrada a partir de dez minutos antes do início previsto, inicie e encerre as pausas e registre a saída. Em folga ou sem turno, a entrada fica bloqueada. Para observar a proteção contra duplicidade, abra **Hoje** com Ana nos dois dispositivos antes de enviar a mesma batida nos dois.
 2. Em **Minha escala**, veja a quarta-feira da semana atual, com a alteração gerada pelo seed. No **Histórico**, escolha as datas da semana anterior para conferir as batidas originais e consideradas. Abra um dia e envie um ajuste para uma batida de sua escolha.
 3. Em uma sessão separada, entre como Marina. Em **Escalas da equipe**, selecione Ana e salve um turno ou uma folga. Reabra **Minha escala** como Ana para ver quem alterou e os horários anteriores e novos.
 4. Como Marina, abra **Resumo semanal** e navegue uma semana para trás. Veja a entrada sem saída de Ana na quinta-feira e o pedido pendente. Em **Ajustes**, decida o pedido e confira o resultado no resumo e no histórico de Ana.
 5. Entre como Rafael e decida o pedido de ajuste de entrada de Marina. A decisão aparece no histórico de Marina, mantendo o horário original. A fila de Marina mostra os pedidos dos funcionários da equipe.
+6. Entre como Helena. Em **Hoje**, registre ponto mesmo sem turno. Em **Administração**, crie uma conta de teste, selecione uma pessoa para editar sua escala e confira a revisão. Use os filtros de equipe, pessoa e datas para consultar batidas e pedidos de ajuste.
 
 Use duas sessões de navegador ou o PC e o celular para trocar de papel sem perder a outra sessão. O seed prepara a semana atual e a anterior, e mantém as escalas já cadastradas ao ser executado novamente.
 
@@ -46,6 +48,7 @@ Use duas sessões de navegador ou o PC e o celular para trocar de papel sem perd
 
 ```sh
 npm run typecheck
+npm run lint
 npm run build
 npm run test:integration
 ```
@@ -65,4 +68,4 @@ Antes de alterar o projeto, leia em ordem o roteiro acima e os documentos a segu
 
 Codex, GitHub Copilot, Claude Code e Cursor têm instruções no repositório para seguir essa ordem. Ao concluir uma alteração, registre o resultado e as verificações em [Progresso](PROGRESS.md).
 
-O Codex carrega a configuração deste repositório em novas sessões de projetos marcados como confiáveis.
+O Codex encontra as regras do projeto no `AGENTS.md` da raiz.

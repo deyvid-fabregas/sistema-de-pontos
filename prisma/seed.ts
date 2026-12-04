@@ -8,6 +8,7 @@ const accounts = [
   { email: "lucas@ponto.example", name: "Lucas Pereira", role: "EMPLOYEE" },
   { email: "marina@ponto.example", name: "Marina Costa", role: "SUPERVISOR" },
   { email: "rafael@ponto.example", name: "Rafael Nunes", role: "REVIEWER" },
+  { email: "ceo@ponto.example", name: "Helena Duarte", role: "CEO" },
 ] as const;
 
 async function main() {
@@ -24,7 +25,7 @@ async function main() {
 
   const current = weekOf(dayKey());
   const previous = weekOf(addDays(current[0], -7));
-  for (const user of users.slice(0, 3)) {
+  for (const user of [ana, lucas, marina, rafael]) {
     for (const week of [previous, current]) {
       for (const [index, day] of week.entries()) {
         const working = index < 5;
