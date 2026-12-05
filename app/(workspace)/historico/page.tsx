@@ -2,7 +2,7 @@ import { requireUser } from "../../../lib/auth";
 import { addDays, clock, dayKey, shortDay } from "../../../lib/time";
 import { label, slots } from "../../../lib/work";
 import { historyRange, timeHistory } from "../../../lib/views";
-import { sendAdjustment } from "../../actions";
+import { cancelRequest, sendAdjustment } from "../../actions";
 import { AdjustmentStatus, DayLabel, Events, Heading, Notice } from "../../ui";
 
 export default async function History({ searchParams }: { searchParams: Promise<{ inicio?: string; fim?: string; aviso?: string }> }) {
@@ -37,6 +37,9 @@ export default async function History({ searchParams }: { searchParams: Promise<
               {view.adjustments.map(item => <div key={item.id} className="rounded-lg bg-paper p-3 text-sm">
                 <p className="flex flex-wrap items-center gap-2 font-semibold">{label(item.slot)}<AdjustmentStatus status={item.status} /></p>
                 <p>{item.proposedAt ? `${shortDay(dayKey(item.proposedAt))} às ${clock(item.proposedAt)}` : "Exclusão do cálculo"} · {item.reason}</p>
+                {item.attachmentKey && <a className="secondary" href={"/anexos/" + item.attachmentKey}>Baixar anexo</a>}
+                {item.decisionReason && <p>Motivo da recusa · {item.decisionReason}</p>}
+                {item.status === "PENDING" && <form action={cancelRequest}><input type="hidden" name="id" value={item.id} /><button className="secondary">Cancelar pedido</button></form>}
                 {item.decidedAt && <p className="small">{item.decidedBy?.name}{item.decidedByRole === "CEO" && " (CEO)"} · {shortDay(dayKey(item.decidedAt))} às {clock(item.decidedAt)}</p>}
               </div>)}
             </section>}
@@ -50,6 +53,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
                   <label>Data da batida<input type="date" name="localDay" defaultValue={day} min={day} max={addDays(day, 1)} /></label>
                   <label>Novo horário<input type="time" name="time" /></label>
                 </div>
+                <label>Anexo opcional (PDF, JPG ou PNG, até 5 MB)<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png" /></label>
                 <label>Motivo<textarea name="reason" rows={2} minLength={5} maxLength={500} required /></label>
                 <button className="button justify-self-start">Enviar pedido</button>
               </form>

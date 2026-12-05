@@ -21,7 +21,7 @@ export function weekOf(day: string) {
 
 export const validClock = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 export const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
-export const duration = (min: number) => `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}min`;
+export const duration = (min: number): string => min < 0 ? "−" + duration(-min) : `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, "0")}min`;
 
 export function localInstant(day: string, time: string) {
   const target = Date.parse(`${day}T${time}:00Z`);

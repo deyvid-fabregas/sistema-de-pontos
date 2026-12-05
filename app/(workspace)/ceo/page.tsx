@@ -1,3 +1,4 @@
+import { Balances } from "../../balances";
 import { redirect } from "next/navigation";
 import { administrationDirectory } from "../../../lib/administration";
 import { requireUser } from "../../../lib/auth";
@@ -5,7 +6,7 @@ import { clock, dayKey, duration, shortDay } from "../../../lib/time";
 import { attendanceIssue, historyRange, selectedWeek, timeHistory, weeklyShifts } from "../../../lib/views";
 import { type Plan } from "../../../lib/work";
 import { DayLabel, EmptyState, Heading, Notice, PlanDetails, roleName } from "../../ui";
-import { addAccount, saveGlobalShift, updateActive } from "./actions";
+import { addAccount, saveGlobalShift, updateActive, updatePeriod } from "./actions";
 import { PointHistory } from "../../point-history";
 import { TeamManagement } from "./teams";
 
@@ -34,6 +35,7 @@ export default async function Administration({ searchParams }: { searchParams: P
   return <>
     <Heading title="Painel CEO" description="Gerencie contas e escalas e consulte os registros de toda a empresa." />
     <Notice code={query.aviso} />
+    <form action={updatePeriod} className="card grid gap-3"><h2>Fechamento de período</h2><label>Mês de referência<input type="month" name="month" defaultValue={today.slice(0, 7)} required /></label><div className="flex gap-2"><button name="operation" value="close" className="button">Fechar mês</button><button name="operation" value="reopen" className="secondary">Reabrir mês</button></div></form>
     {member && <form action={updateActive} className="card grid gap-3"><h2>Acesso de {member.name}</h2>
       <p>Conta {member.active ? "ativa" : "inativa"}</p><input type="hidden" name="member" value={member.id} />
       <button name="active" value={String(!member.active)} className="secondary justify-self-start">{member.active ? "Desativar conta" : "Reativar conta"}</button></form>}
@@ -86,7 +88,8 @@ export default async function Administration({ searchParams }: { searchParams: P
                   <label>Saída<input type="time" name="end" defaultValue={shift?.end ?? ""} /></label>
                 </div>
                 <label>Pausas<input name="pauses" maxLength={95} defaultValue={shift?.pauses ?? ""} /></label>
-                <button className="button">Salvar dia</button>
+                <label><input type="checkbox" name="confirmed" /> Salvar mesmo assim se houver aviso de intervalo, descanso ou duração</label>
+              <button className="button">Salvar dia</button>
               </form>
               {shift?.edits.map(edit => <details key={edit.id} className="text-sm">
                 <summary>{edit.editor.name} · {shortDay(dayKey(edit.changedAt))} às {clock(edit.changedAt)}</summary>
@@ -122,6 +125,7 @@ export default async function Administration({ searchParams }: { searchParams: P
         </div>
       </details>)}
     </section>
+    <Balances people={filtered} week={week} />
     <PointHistory people={filtered} range={range} history={history} />
   </>;
 }

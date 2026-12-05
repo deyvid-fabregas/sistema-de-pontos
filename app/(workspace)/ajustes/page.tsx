@@ -21,9 +21,12 @@ export default async function Adjustments({ searchParams }: { searchParams: Prom
         <div><p className="font-semibold">{label(item.slot)} · {shortDay(item.day)}/{item.day.slice(0, 4)}</p>
           <p className="small">{item.proposedAt ? `Novo horário em ${shortDay(dayKey(item.proposedAt))} às ${clock(item.proposedAt)}` : "Pedido de exclusão do cálculo"}</p></div>
         <p className="break-words">{item.reason}</p>
+        {item.attachmentKey && <a className="secondary" href={"/anexos/" + item.attachmentKey}>Baixar anexo</a>}
+        {item.decisionReason && <p>Motivo da recusa · {item.decisionReason}</p>}
         {item.status === "PENDING" ? <form action={reviewAdjustment} className="flex flex-wrap gap-2">
           <input type="hidden" name="id" value={item.id} />
           <button name="decision" value="APPROVED" className="button">Aprovar</button>
+          <label>Motivo da recusa (mínimo de 5 caracteres)<input name="reason" maxLength={500} /></label>
           <button name="decision" value="REJECTED" className="secondary">Recusar</button>
         </form> : item.decidedAt && <p className="small">Decidido por {item.decidedBy?.name}{item.decidedByRole === "CEO" && " (CEO)"} em {shortDay(dayKey(item.decidedAt))} às {clock(item.decidedAt)}</p>}
       </article>)}

@@ -78,3 +78,5 @@ O Codex encontra as regras do projeto no `AGENTS.md` da raiz.
 ## Contas e sessões
 
 Em **Minha conta**, altere a senha. Para desativar ou reativar uma conta, selecione a pessoa nos filtros do **Painel CEO**. Use `npm run sessions:cleanup` para remover sessões vencidas. Ative `TRUST_PROXY_IP=true` somente se a aplicação aceitar conexões exclusivamente de um proxy que sobrescreve X-Real-IP com o endereço do cliente. Sem o proxy, todos os clientes compartilham o limite por endereço.
+
+O painel CEO fecha e reabre meses. Em **Afastamentos**, solicite folga ou férias e acompanhe a aprovação. As variáveis `ADJUSTMENT_MAX_DAYS` (30) e `LATE_TOLERANCE_MINUTES` (0) controlam o prazo e o indicador de atraso. Configure `UPLOAD_DIR` em diretório privado persistente fora da pasta pública e inclua-o no backup.

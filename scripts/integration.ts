@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Role } from "@prisma/client";
 import { administrationDirectory, createAccount } from "../lib/administration";
+import { setPeriod } from "../lib/periods";
+import { saveLeave, decideLeave } from "../lib/leaves";
 import { authenticate, changePassword, digest, setActive } from "../lib/access";
 import { db } from "../lib/db";
 import { hashPassword, matchesPassword } from "../lib/password";
-import { changeShift, decideAdjustment, entryRestriction, managedTeams, recordPunch, requestAdjustment, reviewQueue } from "../lib/service";
+import { cancelAdjustment, changeShift, decideAdjustment, entryRestriction, managedTeams, recordPunch, requestAdjustment, reviewQueue } from "../lib/service";
 import { addDays, clock, dayKey, localInstant } from "../lib/time";
 import { addExistingEmployee, changeTeamSupervisor, createTeam, moveTeamMember, removeEmployee } from "../lib/teams";
 import { attendanceIssue, timeHistory } from "../lib/views";
@@ -31,6 +33,7 @@ async function run() {
     assert.equal(plannedTimes("2026-12-04", overnight)?.worked, 430);
     const yesterdayEvents = new Map([["IN", localInstant("2026-12-04", "22:00")!]]);
     assert.equal(activeDay("2026-12-05", localInstant("2026-12-05", "01:00")!, overnight, yesterdayEvents, new Map()), "2026-12-04");
+    assert.equal(activeDay("2026-12-05", localInstant("2026-12-05", "01:00")!, overnight, new Map(), new Map()), "2026-12-04");
     assert.equal(await matchesPassword(password, passwordHash), true);
     assert.equal(await matchesPassword("senha incorreta", passwordHash), false);
     const employee = await create("EMPLOYEE", 1);
@@ -44,6 +47,24 @@ async function run() {
 
     const today = dayKey();
     const past = addDays(today, -2);
+    assert.deepEqual(entryRestriction("EMPLOYEE", today, overnight, localInstant(addDays(today, 1), "06:01")!), { code: "late" });
+    assert.equal(await changeShift(supervisor, employee.id, past, "08:00", "17:00", ""), "retroactive");
+    assert.equal(await requestAdjustment(employee, addDays(today,-31), "IN", "set", addDays(today,-31), "08:00", "Registro antigo"), "too-old");
+    const leaveDay = addDays(today,-3);
+    assert.equal(await saveLeave(employee, employee.id, "ABONO", leaveDay, leaveDay, "Pedido próprio"), "denied");
+    assert.equal(await saveLeave(employee, employee.id, "FERIAS", leaveDay, leaveDay, "Descanso anual"), "leave-saved");
+    const leave = await db.leave.findFirstOrThrow({ where: { userId: employee.id } });
+    assert.equal(await decideLeave(outsider, leave.id, "APPROVED"), "denied");
+    assert.equal(await decideLeave(supervisor, leave.id, "APPROVED"), "decision");
+    assert.equal(await requestAdjustment(employee, leaveDay, "IN", "set", leaveDay, "08:00", "Pedido cancelável"), "request");
+    const cancel = await db.adjustment.findFirstOrThrow({ where: { userId: employee.id, day: leaveDay } });
+    assert.equal(await cancelAdjustment(outsider, cancel.id), "denied");
+    assert.equal(await cancelAdjustment(employee, cancel.id), "cancelled");
+    assert.equal(await cancelAdjustment(employee, cancel.id), "stale");
+    const checkedDay = addDays(today, 10);
+    assert.equal(await changeShift(supervisor, employee.id, checkedDay, "07:00", "19:00", ""), "warnings-intervalo-duracao");
+    assert.equal(await changeShift(supervisor, employee.id, checkedDay, "07:00", "19:00", "", true), "shift");
+    assert.equal((await db.shiftEdit.findFirstOrThrow({ where: { shift: { userId: employee.id, day: checkedDay } } })).warningsConfirmed, true);
     const absence = { events: new Map<string, Date>(), expected: 480, actual: null };
     assert.equal(attendanceIssue("CEO", past, today, absence), "");
     assert.equal(attendanceIssue("EMPLOYEE", past, today, absence), "Sem batidas");
@@ -66,7 +87,7 @@ async function run() {
     assert.deepEqual(await recordPunch(employee.id, today, "IN"), { code: "no-shift" });
     assert.deepEqual(await recordPunch(reviewer.id, today, "IN"), { code: "no-shift" });
     if (clock(new Date()) < "23:48") {
-      assert.equal(await changeShift(ceo, outsider.id, today, "23:59", "06:00", ""), "shift");
+      assert.equal(await changeShift(ceo, outsider.id, today, "23:59", "06:00", "", true), "shift");
       assert.deepEqual(await recordPunch(outsider.id, today, "IN"), { code: "early", release: "23:49" });
       assert.equal(await db.punch.count({ where: { userId: outsider.id, day: today } }), 0);
     }
@@ -103,7 +124,7 @@ async function run() {
     assert.equal(created.teamId, team.id);
     assert.equal(await matchesPassword(password, created.passwordHash), true);
     assert.equal(await createAccount(ceo, "Conta de Teste", newEmail, password, "EMPLOYEE", team.id), "email-used");
-    assert.equal(await changeShift(ceo, reviewer.id, today, "00:00", "23:59", ""), "shift");
+    assert.equal(await changeShift(ceo, reviewer.id, today, "00:00", "23:59", "", true), "shift");
     assert.equal((await db.shiftEdit.findFirst({ where: { shift: { userId: reviewer.id, day: today } } }))?.editorId, ceo.id);
     assert.equal(await recordPunch(reviewer.id, today, "IN"), "punch");
     assert.equal((await managedTeams(outsider)).length, 0);
@@ -114,8 +135,21 @@ async function run() {
     assert.equal(audits.length, 2);
     assert.equal(audits[1].editorId, supervisor.id);
     assert.deepEqual(audits[1].before, { start: "08:00", end: "17:00", pauses: "12:00-13:00" });
-    assert.equal(await changeShift(ceo, employee.id, today, "00:00", "18:00", "12:00-13:00"), "shift");
+    assert.equal(await changeShift(ceo, employee.id, today, "00:00", "23:59", "12:00-13:00", true), "shift");
 
+    assert.equal(await setPeriod(supervisor, "2098-06", true), "denied");
+    // Mês reservado pelo teste. Recusa executar sobre um fechamento já existente.
+    assert.equal(await db.periodClose.count({ where: { month: "2098-06" } }), 0);
+    try {
+      assert.equal(await setPeriod(ceo, "2098-06", true), "period-updated");
+      assert.equal(await changeShift(ceo, employee.id, "2098-06-05", "08:00", "12:00", ""), "closed");
+      assert.equal(await saveLeave(ceo, employee.id, "ABONO", "2098-05-31", "2098-06-01", "Teste entre meses"), "closed");
+      assert.equal(await setPeriod(ceo, "2098-06", false), "period-updated");
+      assert.equal(await changeShift(ceo, employee.id, "2098-06-05", "08:00", "12:00", ""), "shift");
+    } finally {
+      await db.periodEvent.deleteMany({ where: { month: "2098-06", actorId: ceo.id } });
+      await db.periodClose.deleteMany({ where: { month: "2098-06", closedById: ceo.id } });
+    }
     assert.equal(await recordPunch(employee.id, today, "OUT"), "stale");
     const concurrent = await Promise.all([recordPunch(employee.id, today, "IN"), recordPunch(employee.id, today, "IN")]);
     assert.deepEqual(concurrent.sort(), ["punch", "stale"]);
@@ -147,7 +181,8 @@ async function run() {
     assert.ok(escalation);
     assert.ok(!(await reviewQueue(supervisor)).some(item => item.id === escalation.id));
     assert.equal(await decideAdjustment(supervisor, escalation.id, "APPROVED"), "denied");
-    assert.equal(await decideAdjustment(reviewer, escalation.id, "REJECTED"), "decision");
+    assert.equal(await decideAdjustment(reviewer, escalation.id, "REJECTED"), "decision-reason");
+    assert.equal(await decideAdjustment(reviewer, escalation.id, "REJECTED", "Horário incorreto"), "decision");
     assert.equal((await db.adjustment.findUnique({ where: { id: escalation.id } }))?.status, "REJECTED");
     const secondTeamName = `${reference}-second`;
     assert.equal(await createTeam(supervisor, secondTeamName, outsider.id, reviewer.id), "denied");
@@ -172,7 +207,7 @@ async function run() {
     assert.equal(await moveTeamMember(supervisor, employee.id, secondTeam.id), "denied");
     assert.equal(await moveTeamMember(ceo, employee.id, secondTeam.id), "team-member");
     assert.equal(await moveTeamMember(ceo, supervisor.id, secondTeam.id), "team-member");
-    assert.equal(await changeShift(supervisor, employee.id, today, "00:00", "19:00", ""), "denied");
+    assert.equal(await changeShift(supervisor, employee.id, today, "00:00", "19:00", "", true), "denied");
     const oldHistory = await timeHistory([employee.id], past, past, { team: { supervisorId: supervisor.id } });
     assert.equal(oldHistory(employee.id, past).originals.length, 0);
     const newHistory = await timeHistory([employee.id], past, past, { team: { supervisorId: outsider.id } });
@@ -180,14 +215,15 @@ async function run() {
     assert.equal(await changeTeamSupervisor(outsider, secondTeam.id, supervisor.id), "denied");
     assert.equal(await changeTeamSupervisor(ceo, secondTeam.id, reviewer.id), "invalid");
     assert.equal(await changeTeamSupervisor(ceo, secondTeam.id, supervisor.id), "team-supervisor");
-    assert.equal(await changeShift(outsider, employee.id, today, "00:00", "19:00", ""), "denied");
-    assert.equal(await changeShift(supervisor, employee.id, today, "00:00", "19:00", ""), "shift");
+    assert.equal(await changeShift(outsider, employee.id, today, "00:00", "19:00", "", true), "denied");
+    assert.equal(await changeShift(supervisor, employee.id, today, "00:00", "19:00", "", true), "shift");
     assert.equal(await removeEmployee(supervisor, secondTeam.id, employee.id), "team-member");
     assert.equal((await timeHistory([employee.id], past, past))(employee.id, past).originals[0].at.getTime(), original.getTime());
     assert.equal(await moveTeamMember(ceo, employee.id, team.id), "team-member");
     console.log("Integração OK: contas, gestão e transferência de equipes, escopo do histórico, escalas, concorrência e ajustes.");
   } finally {
     await db.$transaction([
+      db.leave.deleteMany({ where: { userId: { in: ids } } }),
       db.loginAttempt.deleteMany({ where: { ip: testIp } }),
       db.loginLock.deleteMany({ where: { scope: { in: [digest("ip:" + testIp), digest("email:" + reference + "-account@test.example"), digest("email:" + reference + "-1@test.example")] } } }),
       db.adjustment.deleteMany({ where: { userId: { in: ids } } }),

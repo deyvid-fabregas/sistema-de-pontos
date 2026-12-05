@@ -45,7 +45,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
           <LockKeyhole size={18} aria-hidden />
           <span>Entrada disponível a partir das <strong className="tabular-nums">{release}</strong>.</span>
         </div>}
-        {restriction?.code === "no-shift" ? <p className="flex gap-2 text-sm text-slate-200"><LockKeyhole size={18} className="shrink-0" aria-hidden />A entrada exige um turno previsto para hoje.</p>
+        {restriction?.code === "late" ? <p>O turno terminou. Solicite um ajuste no histórico.</p> : restriction?.code === "no-shift" ? <p className="flex gap-2 text-sm text-slate-200"><LockKeyhole size={18} className="shrink-0" aria-hidden />A entrada exige um turno previsto para hoje.</p>
           : state.next && !state.alreadyRecorded ? <form action={punch}>
           <input type="hidden" name="day" value={state.day} /><input type="hidden" name="slot" value={state.next} />
           <button className={actionStyle + " punch-button"}><ActionIcon size={22} aria-hidden />{actionLabel(state.next)}</button>

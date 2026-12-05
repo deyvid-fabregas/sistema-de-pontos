@@ -101,6 +101,6 @@ export function activeDay(today: string, now: Date, yesterdayPlan: Plan | null, 
   const yesterday = addDays(today, -1);
   const plan = plannedTimes(yesterday, yesterdayPlan);
   return plan && yesterdayPlan!.end! < yesterdayPlan!.start! && todayEvents.size === 0
-    && yesterdayEvents.has("IN") && !yesterdayEvents.has("OUT")
-    && now.getTime() <= plan.end.getTime() + 6 * 3600000 ? yesterday : today;
+    && !yesterdayEvents.has("OUT")
+    && now.getTime() <= plan.end.getTime() + (yesterdayEvents.has("IN") ? 6 * 3600000 : 0) ? yesterday : today;
 }

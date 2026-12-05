@@ -1,5 +1,6 @@
 import { Prisma, type Role } from "@prisma/client";
 import { db, lockTeam, withLockedUser } from "./db";
+import { lockMonth, nonNegativeSetting } from "./periods";
 import { activeDay, effective, nextSlot, parsePlan, plannedTimes, slots, validSequence, type Plan } from "./work";
 import { addDays, clock, dayKey, localInstant, validClock, validDay } from "./time";
 
@@ -63,11 +64,12 @@ export function entryRestriction(role: Role, day: string, plan: Plan | null | un
   if (role === "CEO") return null;
   const schedule = plannedTimes(day, plan);
   if (!schedule) return { code: "no-shift" } as const;
+  if (now > schedule.end) return { code: "late" } as const;
   const releaseAt = new Date(schedule.start.getTime() - 10 * 60000);
   return now < releaseAt ? { code: "early", release: clock(releaseAt) } as const : null;
 }
 
-export function changeShift(actor: Actor, userId: number, day: string, start: string, end: string, pauses: string) {
+export function changeShift(actor: Actor, userId: number, day: string, start: string, end: string, pauses: string, confirmed = false) {
   const plan = parsePlan(start, end, pauses);
   if (actor.role !== "SUPERVISOR" && actor.role !== "CEO") return Promise.resolve("denied");
   if (!validDay(day) || !plan || (plan.start && !plannedTimes(day, plan))) return Promise.resolve("invalid");
@@ -80,6 +82,20 @@ export function changeShift(actor: Actor, userId: number, day: string, start: st
       if (actor.id === userId || !member.teamId || member.role === "CEO") return "denied";
       if ((await lockTeam(tx, member.teamId))?.supervisorId !== actor.id) return "denied";
     }
+    if (await lockMonth(tx, day.slice(0, 7))) return "closed";
+    if (actor.role === "SUPERVISOR" && day < dayKey()) return "retroactive";
+    const previousDay = addDays(day, -1);
+    const previous = await tx.shift.findUnique({ where: { userId_day: { userId, day: previousDay } } });
+    const schedule = plannedTimes(day, plan);
+    const preceding = plannedTimes(previousDay, previous);
+    const warnings: string[] = [];
+    if (schedule) {
+      const pauseMinutes = (+schedule.end - +schedule.start) / 60000 - schedule.worked;
+      if (schedule.worked > 360 && pauseMinutes < 60) warnings.push("intervalo");
+      if (schedule.worked > 600) warnings.push("duracao");
+      if (preceding && +schedule.start - +preceding.end < 11 * 3600000) warnings.push("descanso");
+    }
+    if (warnings.length && !confirmed) return "warnings-" + warnings.join("-");
     const key = { userId, day };
     const existing = await tx.shift.findUnique({ where: { userId_day: key } });
     if (existing && existing.start === plan.start && existing.end === plan.end && existing.pauses === plan.pauses) return "unchanged";
@@ -88,14 +104,14 @@ export function changeShift(actor: Actor, userId: number, day: string, start: st
       data: {
         shiftId: shift.id, editorId: actor.id, changedAt: new Date(),
         before: existing ? { start: existing.start, end: existing.end, pauses: existing.pauses } : Prisma.DbNull,
-        after: plan,
+        warningsConfirmed: warnings.length > 0 && confirmed, after: plan,
       },
     });
     return "shift";
   });
 }
 
-export function requestAdjustment(actor: Actor, day: string, slot: string, operation: string, localDay: string, time: string, reason: string) {
+export function requestAdjustment(actor: Actor, day: string, slot: string, operation: string, localDay: string, time: string, reason: string, attachmentKey?: string) {
   if (!validDay(day) || day > dayKey() || !slots.includes(slot) || reason.length < 5 || reason.length > 500) return Promise.resolve("invalid");
   if (operation !== "set" && operation !== "remove") return Promise.resolve("invalid");
   const proposedAt = operation === "set" && validDay(localDay) && validClock(time)
@@ -104,16 +120,19 @@ export function requestAdjustment(actor: Actor, day: string, slot: string, opera
   return withLockedUser(actor.id, async tx => {
     const user = await tx.user.findUnique({ where: { id: actor.id }, select: { active: true } });
     if (!user?.active) return "denied";
+    if (await lockMonth(tx, day.slice(0, 7))) return "closed";
+    if (proposedAt && dayKey(proposedAt).slice(0, 7) !== day.slice(0, 7) && await lockMonth(tx, dayKey(proposedAt).slice(0, 7))) return "closed";
+    if (actor.role !== "CEO" && day < addDays(dayKey(), -nonNegativeSetting(process.env.ADJUSTMENT_MAX_DAYS, 30))) return "too-old";
     const state = (await timeline(tx, actor.id, day, day))(day);
     if (state.requests.some(item => item.slot === slot && item.status === "PENDING")) return "pending";
     const current = state.events.get(slot);
     if ((!current && !proposedAt) || (current && proposedAt?.getTime() === current.getTime())) return "unchanged";
-    await tx.adjustment.create({ data: { userId: actor.id, day, slot, proposedAt, reason, createdAt: new Date() } });
+    await tx.adjustment.create({ data: { userId: actor.id, day, slot, proposedAt, reason, attachmentKey, createdAt: new Date() } });
     return "request";
   });
 }
 
-export async function decideAdjustment(actor: Actor, id: number, decision: string) {
+export async function decideAdjustment(actor: Actor, id: number, decision: string, reason = "") {
   if (decision !== "APPROVED" && decision !== "REJECTED") return "invalid";
   const target = await db.adjustment.findUnique({ where: { id }, select: { userId: true } });
   if (!target || target.userId === actor.id) return "denied";
@@ -123,13 +142,16 @@ export async function decideAdjustment(actor: Actor, id: number, decision: strin
     const team = item.user.teamId ? await lockTeam(tx, item.user.teamId) : null;
     if (!canReview(actor, item.user, team ?? null)) return "denied";
     if (item.status !== "PENDING") return "stale";
+    if (await lockMonth(tx, item.day.slice(0, 7))) return "closed";
+    if (item.proposedAt && dayKey(item.proposedAt).slice(0, 7) !== item.day.slice(0, 7) && await lockMonth(tx, dayKey(item.proposedAt).slice(0, 7))) return "closed";
+    if (decision === "REJECTED" && (reason.trim().length < 5 || reason.length > 500)) return "decision-reason";
     if (decision === "APPROVED") {
       const state = (await timeline(tx, item.userId, item.day, item.day))(item.day);
       if (item.proposedAt) state.events.set(item.slot, item.proposedAt);
       else state.events.delete(item.slot);
       if (!validSequence(state.events)) return "sequence";
     }
-    await tx.adjustment.update({ where: { id }, data: { status: decision, decidedByRole: actor.role, decidedById: actor.id, decidedAt: new Date() } });
+    await tx.adjustment.update({ where: { id }, data: { status: decision, decisionReason: decision === "REJECTED" ? reason.trim() : null, decidedByRole: actor.role, decidedById: actor.id, decidedAt: new Date() } });
     return "decision";
   });
 }
@@ -151,5 +173,16 @@ export function reviewQueue(actor: Actor) {
     where: { userId: { not: actor.id }, user: users },
     include: { user: { select: { name: true } }, decidedBy: { select: { name: true } } },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }, { id: "desc" }],
+  });
+}
+
+export function cancelAdjustment(actor: Actor, id: number) {
+  return withLockedUser(actor.id, async tx => {
+    const item = await tx.adjustment.findFirst({ where: { id, userId: actor.id } });
+    if (!item) return "denied";
+    if (item.status !== "PENDING") return "stale";
+    if (await lockMonth(tx, item.day.slice(0, 7))) return "closed";
+    await tx.adjustment.update({ where: { id }, data: { status: "CANCELLED" } });
+    return "cancelled";
   });
 }

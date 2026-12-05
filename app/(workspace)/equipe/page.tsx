@@ -86,6 +86,7 @@ export default async function TeamSchedule({ searchParams }: {
                 <label>Saída<input type="time" name="end" defaultValue={shift?.end ?? ""} /></label>
               </div>
               <label>Pausas<input name="pauses" maxLength={95} defaultValue={shift?.pauses ?? ""} placeholder="12:00-13:00" /></label>
+              <label><input type="checkbox" name="confirmed" /> Salvar mesmo assim se houver aviso de intervalo, descanso ou duração</label>
               <button className="button">Salvar dia</button>
             </form>}
           </section>;

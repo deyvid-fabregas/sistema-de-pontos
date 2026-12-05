@@ -13,6 +13,15 @@ const notices: Record<string, string> = {
   "account-updated": "Acesso atualizado.",
   "team-leader": "Substitua o supervisor ou responsável por ajustes da equipe antes de desativar a conta.",
   "last-ceo": "É necessário manter pelo menos um CEO ativo.",
+  late: "O turno terminou. Solicite um ajuste no histórico.",
+  closed: "O período está fechado. O CEO precisa reabri-lo antes desta alteração.",
+  retroactive: "Somente o CEO altera dias anteriores a hoje.",
+  "period-updated": "Situação do período atualizada.",
+  "too-old": "O prazo para solicitar ajuste terminou.",
+  "decision-reason": "Informe um motivo de recusa de 5 a 500 caracteres.",
+  "invalid-file": "Envie um PDF, JPG ou PNG com até 5 MB.",
+  "leave-saved": "Afastamento registrado.",
+  cancelled: "Pedido cancelado.",
   "team-created": "Equipe criada.",
   "team-name-used": "Já existe uma equipe com esse nome.",
   "team-supervisor": "Supervisor da equipe atualizado.",
@@ -34,6 +43,10 @@ const notices: Record<string, string> = {
 };
 
 export function Notice({ code }: { code?: string }) {
+  if (code?.startsWith("warnings-")) {
+    const labels: Record<string,string> = { intervalo: "intervalo inferior a uma hora", duracao: "jornada superior a dez horas", descanso: "descanso entre jornadas inferior a onze horas" };
+    return <p role="alert" className="warning">Confira a escala · {code.slice(9).split("-").map(key => labels[key]).filter(Boolean).join(", ")}. Confirme “Salvar mesmo assim” para registrar.</p>;
+  }
   if (typeof code !== "string" || !Object.hasOwn(notices, code)) return null;
   const success = ["team-created", "team-supervisor", "team-member", "account", "punch", "shift", "request", "decision"].includes(code);
   const Icon = success ? CircleCheck : CircleAlert;
@@ -50,6 +63,7 @@ export function EmptyState({ children }: { children: React.ReactNode }) {
 }
 
 const adjustmentStatus = {
+  CANCELLED: ["Cancelado", "chip"],
   PENDING: ["Pendente", "chip-pending"],
   APPROVED: ["Aprovado", "chip-success"],
   REJECTED: ["Recusado", "chip-danger"],

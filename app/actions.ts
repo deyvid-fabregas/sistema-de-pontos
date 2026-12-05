@@ -5,7 +5,8 @@ import { headers } from "next/headers";
 import { isIP } from "node:net";
 import { logout, requireUser, setSessionCookie } from "../lib/auth";
 import { authenticate } from "../lib/access";
-import { changeShift, decideAdjustment, recordPunch, requestAdjustment } from "../lib/service";
+import { withAttachment } from "../lib/attachments";
+import { cancelAdjustment, changeShift, decideAdjustment, recordPunch, requestAdjustment } from "../lib/service";
 import { validDay } from "../lib/time";
 
 const value = (data: FormData, key: string) => String(data.get(key) ?? "").trim();
@@ -40,7 +41,7 @@ export async function saveShift(data: FormData) {
   const user = await requireUser();
   const day = value(data, "day");
   const member = positiveId(value(data, "member"));
-  const result = await changeShift(user, member, day, value(data, "start"), value(data, "end"), value(data, "pauses"));
+  const result = await changeShift(user, member, day, value(data, "start"), value(data, "end"), value(data, "pauses"), data.get("confirmed") === "on");
   const back = new URLSearchParams({ aviso: result, pessoa: String(member) });
   if (validDay(day)) back.set("semana", day);
   for (const key of ["inicio", "fim"]) {
@@ -53,8 +54,8 @@ export async function saveShift(data: FormData) {
 export async function sendAdjustment(data: FormData) {
   const user = await requireUser();
   const day = value(data, "day");
-  const result = await requestAdjustment(user, day, value(data, "slot"), value(data, "operation"),
-    value(data, "localDay"), value(data, "time"), value(data, "reason"));
+  const result = await withAttachment(data.get("attachment"), key => requestAdjustment(user, day, value(data, "slot"), value(data, "operation"),
+    value(data, "localDay"), value(data, "time"), value(data, "reason"), key));
   const back = new URLSearchParams({ aviso: result });
   const from = value(data, "from");
   const to = value(data, "to");
@@ -67,6 +68,12 @@ export async function sendAdjustment(data: FormData) {
 
 export async function reviewAdjustment(data: FormData) {
   const actor = await requireUser();
-  const result = await decideAdjustment(actor, positiveId(value(data, "id")), value(data, "decision"));
+  const result = await decideAdjustment(actor, positiveId(value(data, "id")), value(data, "decision"), value(data, "reason"));
   redirect(`/ajustes?aviso=${result}`);
+}
+
+export async function cancelRequest(data: FormData) {
+  const actor = await requireUser();
+  const code = await cancelAdjustment(actor, positiveId(value(data, "id")));
+  redirect("/historico?aviso=" + code);
 }

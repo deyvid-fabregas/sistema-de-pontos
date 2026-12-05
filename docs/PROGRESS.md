@@ -34,3 +34,5 @@ Exportação de relatórios, envio de e-mails e integração com folha de pagame
 ## Evolução por fases
 
 Fase 1 validada com typecheck, lint, build e integração com MySQL. Build, typecheck e integração usaram uma cópia temporária do projeto porque o Windows mantinha a DLL do Prisma em uso. Inclui troca de senha, bloqueio de acesso, sessões, limites de login, decisões do CEO e segregação de escala. A migração de acesso foi aplicada no MySQL local. Nenhuma dependência adicionada.
+
+Fase 2 validada com integração MySQL, typecheck, lint e build. Fechamento, afastamentos, cancelamentos e recusa motivada, crédito de dias abonados, saldos e avisos de escala. Anexos privados usam APIs nativas do Node.js.

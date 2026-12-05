@@ -18,3 +18,11 @@ Contas existentes mantêm a senha. Novos cadastros exigem troca no primeiro aces
 A desativação preserva vínculos e registros. O último CEO ativo e os responsáveis atuais pela supervisão ou pelos ajustes de equipes precisam de substituição antes da desativação.
 
 O login usa janelas móveis por e-mail e por IP. Cinco falhas em 15 minutos bloqueiam por 15 minutos a partir da quinta falha. Dez falhas na última hora estendem o bloqueio até 30 minutos após a última falha. Tentativas bloqueadas ficam registradas e não prolongam a janela.
+
+## Integridade da folha
+
+O mês da data de referência precisa estar aberto para editar escalas, decidir ou solicitar ajustes e registrar afastamentos. Uma proposta de horário em outro mês também exige esse mês aberto. Afastamentos verificam todos os meses do intervalo. O histórico de fechamento registra cada transição. Supervisores só alteram escala de hoje em diante. A entrada operacional é permitida até o fim do turno, inclusive.
+
+O prazo de ajuste é contado em dias civis de São Paulo. O padrão é 30 dias. O CEO é isento do prazo e está sujeito ao fechamento. A confirmação de intervalo inferior a 1 h em jornada acima de 6 h, descanso inferior a 11 h ou trabalho acima de 10 h fica registrada na revisão da escala.
+
+O saldo diário é realizado menos previsto. Uma jornada incompleta aguarda correção. Um dia passado sem batidas desconta o previsto, exceto para CEO. Afastamento aprovado credita as horas previstas. O banco soma os saldos dos meses fechados até o mês consultado. A tolerância operacional de atraso tem padrão zero. A CLT trata de 5 minutos por marcação e limite de 10 minutos por dia. Confirme com o contador a aplicação à folha. [CLT, art. 58, § 1º](https://planalto.gov.br/ccivil_03/decreto-lei/del5452compilado.htm)

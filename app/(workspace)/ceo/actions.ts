@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { setPeriod } from "../../../lib/periods";
 import { setActive } from "../../../lib/access";
 import { createAccount } from "../../../lib/administration";
 import { requireUser } from "../../../lib/auth";
@@ -47,7 +48,7 @@ export async function saveGlobalShift(data: FormData) {
   if (actor.role !== "CEO") redirect("/");
   const member = id(field(data, "member"));
   const day = field(data, "day");
-  const result = await changeShift(actor, member, day, field(data, "start"), field(data, "end"), field(data, "pauses"));
+  const result = await changeShift(actor, member, day, field(data, "start"), field(data, "end"), field(data, "pauses"), data.get("confirmed") === "on");
   const back = new URLSearchParams({ aviso: result, pessoa: String(member) });
   if (validDay(day)) back.set("semana", day);
   for (const key of ["equipe", "inicio", "fim"]) {
@@ -64,4 +65,10 @@ export async function updateActive(data: FormData) {
   if (state !== "true" && state !== "false") redirect("/ceo?aviso=invalid");
   const result = await setActive(actor.id, id(field(data, "member")), state === "true");
   redirect("/ceo?aviso=" + result);
+}
+
+export async function updatePeriod(data: FormData) {
+  const actor = await requireUser();
+  const code = await setPeriod(actor, field(data, "month"), field(data, "operation") === "close");
+  redirect("/ceo?aviso=" + code);
 }

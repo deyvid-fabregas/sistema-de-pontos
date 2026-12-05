@@ -1,3 +1,4 @@
+import { Balances } from "../../balances";
 import { redirect } from "next/navigation";
 import { requireUser } from "../../../lib/auth";
 import { managedTeams } from "../../../lib/service";
@@ -16,6 +17,7 @@ export default async function Summary({ searchParams }: { searchParams: Promise<
   return <>
     <Heading title="Resumo semanal" description="Compare as horas previstas com as realizadas e acompanhe pendências." />
     <WeekNav base="/resumo" week={week} />
+    <Balances people={teams.flatMap(team => team.members)} week={week} scope={{ team: { supervisorId: user.id } }} />
     {teams.length === 0 && <EmptyState>Nenhuma equipe sob sua responsabilidade.</EmptyState>}
     {teams.map(team => <section key={team.id} className="grid gap-4">
       <h2>{team.name}</h2>
