@@ -40,3 +40,5 @@ Fase 2 validada com integração MySQL, typecheck, lint e build. Fechamento, afa
 Fase 3 validada com typecheck, lint, build e integração. A auditoria, o NSR, os comprovantes e a exportação compartilham autorização no servidor. As seis migrações foram reaplicadas em um MySQL 8.4 isolado. O teste de integração cria e exclui batidas sintéticas, por isso deve usar banco descartável para preservar a sequência operacional. Nenhuma dependência adicionada.
 
 Fase 4 validada com typecheck, lint, build e integração no MySQL descartável. Inclui gestão de contas e equipes, importação com pré-visualização, modelos e aplicação atômica de escalas, feriados e política de localização por equipe. Nenhuma dependência adicionada.
+
+Fase 5 validada com typecheck, integração MySQL, lint e build. Indicadores, filas paginadas, resumo do revisor, notificações idempotentes, aparência escura e PWA. Nodemailer implementa o transporte SMTP com TLS e @types/nodemailer mantém o TypeScript estrito. A entrega em um provedor de e-mail e a instalação em celular físico dependem de ambiente externo.

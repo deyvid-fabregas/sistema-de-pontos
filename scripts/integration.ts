@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Role } from "@prisma/client";
 import { administrationDirectory, createAccount } from "../lib/administration";
+import { reminders } from "../lib/reminders";
 import { editTeam, editAccount } from "../lib/management";
 import { previewImport, confirmImport } from "../lib/import-employees";
 import { locationCheck, coordinates } from "../lib/location";
@@ -254,6 +255,12 @@ async function run() {
     const batch={team:team.id,person:employee.id,start:addDays(today,14),end:addDays(today,14),source:"",template:template.id,weekdays:[0,1,2,3,4,5,6],confirmed:false,includeHolidays:true};
     assert.equal(await applySchedule(outsider,batch),"denied");
     assert.equal(await applySchedule(supervisor,batch),"shift");
+    await changeShift(ceo, employee.id, today, "07:00", "11:00", "", true);
+    await changeShift(ceo, created.id, today, "07:00", "11:00", "", true);
+    const reminderTime = localInstant(today,"06:55")!;
+    await Promise.all([reminders(reminderTime),reminders(reminderTime)]);
+    assert.equal(await db.notification.count({where:{userId:created.id,eventKey:"lembrete-"+today}}),1);
+    assert.ok(await db.notification.count({where:{userId:employee.id,eventKey:{startsWith:"decisao-ajuste-"}}}));
     console.log("Integração OK: contas, gestão e transferência de equipes, escopo do histórico, escalas, concorrência e ajustes.");
   } finally {
     await db.$transaction([

@@ -37,6 +37,7 @@ model User {
   decidedLeaves Leave[] @relation("LeaveDecider")
   ledTeams     Team[]   @relation("Supervisor")
   reviewTeams  Team[]   @relation("Reviewer")
+  notifications Notification[]
   sessions     Session[]
   shifts       Shift[]
   edits        ShiftEdit[]
@@ -127,6 +128,7 @@ model Adjustment {
   decidedById Int?
   user        User      @relation("Requester", fields: [userId], references: [id])
   decidedBy   User?     @relation("Decision", fields: [decidedById], references: [id])
+  @@index([status, day, id])
   @@index([userId, day])
 }
 
@@ -236,4 +238,19 @@ model ShiftTemplate {
 model Holiday {
   day String @id @db.Char(10)
   name String
+}
+
+model Notification {
+  id Int @id @default(autoincrement())
+  userId Int
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventKey String
+  message String
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  emailedAt DateTime?
+  claimedAt DateTime?
+  @@unique([userId,eventKey])
+  @@index([userId,readAt,id])
+  @@index([emailedAt,claimedAt,id])
 }

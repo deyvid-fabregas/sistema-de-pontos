@@ -4,10 +4,11 @@ import { db, lockTeam } from "./db";
 import { hashPassword } from "./password";
 import type { Actor } from "./service";
 
-export async function administrationDirectory(actor: Actor) {
+export async function administrationDirectory(actor: Actor, page = 1, search = "", team?: number, person?: number) {
   if (actor.role !== "CEO") return null;
   const [people, teams] = await Promise.all([
     db.user.findMany({
+      where: { teamId: team, id: person, OR: [{name:{contains:search}},{email:{contains:search}}] }, skip: (page-1)*25, take:26,
       select: { id: true, name: true, email: true, active: true, role: true, teamId: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     }),
@@ -16,7 +17,7 @@ export async function administrationDirectory(actor: Actor) {
       orderBy: { name: "asc" },
     }),
   ]);
-  return { people, teams };
+  return { people: people.slice(0,25), teams, more: people.length > 25 };
 }
 
 export async function createAccount(actor: Actor, name: string, email: string, password: unknown, roleName: string, teamId: number | null) {

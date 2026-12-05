@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Indicators } from "./indicators";
 import { Balances } from "../../balances";
 import { redirect } from "next/navigation";
 import { administrationDirectory } from "../../../lib/administration";
@@ -12,13 +13,16 @@ import { addAccount, saveGlobalShift, updateActive, updatePeriod } from "./actio
 import { PointHistory } from "../../point-history";
 import { TeamManagement } from "./teams";
 
-type Filters = { pessoa?: string; equipe?: string; inicio?: string; fim?: string; semana?: string; aviso?: string };
+type Filters = { pagina?: string; q?:string; pessoa?: string; equipe?: string; inicio?: string; fim?: string; semana?: string; aviso?: string };
 
 export default async function Administration({ searchParams }: { searchParams: Promise<Filters> }) {
   const actor = await requireUser();
-  const directory = await administrationDirectory(actor);
-  if (!directory) redirect("/");
   const query = await searchParams;
+  const page = Math.min(100000, Math.max(1, Math.trunc(Number(query.pagina)||1)));
+  const id = (value?:string) => value && /^\d{1,9}$/.test(value) ? Number(value) : undefined;
+  const directory = await administrationDirectory(actor,page,(query.q??"").slice(0,191),id(query.equipe),id(query.pessoa));
+  if (!directory) redirect("/");
+  const href = (n:number) => "?" + new URLSearchParams({...query,pagina:String(n)});
   const { people, teams } = directory;
   const team = teams.find(item => String(item.id) === query.equipe);
   const member = people.find(item => String(item.id) === query.pessoa);
@@ -38,6 +42,8 @@ export default async function Administration({ searchParams }: { searchParams: P
   return <>
     <Heading title="Painel CEO" description="Gerencie contas e escalas e consulte os registros de toda a empresa." />
     <Link className="secondary w-fit" href="/ceo/auditoria">Consultar auditoria e acessos</Link>
+    <form className="card flex gap-3 items-end"><label>Buscar nome ou e-mail<input name="q" defaultValue={query.q}/></label><button className="secondary">Buscar</button></form>
+    <div className="flex gap-2">{page>1 && <Link className="secondary" href={href(page-1)}>Anterior</Link>}{directory.more && <Link className="secondary" href={href(page+1)}>Próxima</Link>}</div>
     <Notice code={query.aviso} />
     <form action={updatePeriod} className="card grid gap-3"><h2>Fechamento de período</h2><label>Mês de referência<input type="month" name="month" defaultValue={today.slice(0, 7)} required /></label><div className="flex gap-2"><button name="operation" value="close" className="button">Fechar mês</button><button name="operation" value="reopen" className="secondary">Reabrir mês</button></div></form>
     {member && <form action={updateActive} className="card grid gap-3"><h2>Acesso de {member.name}</h2>
@@ -129,6 +135,7 @@ export default async function Administration({ searchParams }: { searchParams: P
         </div>
       </details>)}
     </section>
+    <Indicators from={range.from} to={range.to} teamId={team?.id} page={page}/>
     <Balances people={filtered} week={week} />
     <PointHistory people={filtered} range={range} history={history} />
   </>;

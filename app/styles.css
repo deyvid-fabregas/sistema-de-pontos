@@ -61,3 +61,12 @@
 }
 
 @media print { .workspace-sidebar, .bottom-nav, .bottom-menu { display: none !important; } .workspace-main { margin: 0 !important; padding: 0 !important; } .table-scroll { overflow: visible; } .grid-table { min-width: 0; width: 100%; font-size: 8pt; } tr { break-inside: avoid; } }
+
+@media screen and (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --color-paper: #101827; --color-ink: #f1f5f9; --color-muted: #cbd5e1; --color-line: #475569; --color-accent: #fbbf24; }
+  .card, .secondary, .bottom-nav, input, select, textarea { background-color: #1e293b; color: #f1f5f9; border-color: #475569; }
+  .schedule-changed { background-color: #322b20; border-color: #b7791f; }
+  .grid-table th, .grid-table tbody tr:hover, .secondary:hover { background-color: #334155; color: #f8fafc; }
+  .bottom-link { color: #cbd5e1; }
+  .bg-stone-50 { background-color: #1e293b; }
+}

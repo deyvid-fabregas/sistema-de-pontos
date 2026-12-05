@@ -1,4 +1,5 @@
 import { LeaveType, type Prisma } from "@prisma/client";
+import { notify, notifyApprovers } from "./notifications";
 import { audit } from "./audit";
 import { db, lockTeam, withLockedUser } from "./db";
 import { canReview, type Actor } from "./service";
@@ -27,8 +28,10 @@ export function saveLeave(actor: Actor, userId: number, type: string, start: str
     }
     if (!direct && userId !== actor.id) return "denied";
     if (await closedRange(tx, start, end)) return "closed";
-    await tx.leave.create({ data: { userId, creatorId: actor.id, type: type as LeaveType, start, end, reason, attachmentKey,
+    const item = await tx.leave.create({ data: { userId, creatorId: actor.id, type: type as LeaveType, start, end, reason, attachmentKey,
       status: direct ? "APPROVED" : "PENDING", decidedAt: direct ? new Date() : null, decidedById: direct ? actor.id : null } });
+    if (!direct) await notifyApprovers(tx, user, "afastamento-" + item.id);
+    else await notify(tx, user.id, "abono-" + item.id, "Foi registrado um afastamento em seu nome.");
     return "leave-saved";
   });
 }
@@ -46,6 +49,7 @@ export async function decideLeave(actor: Actor, id: number, status: string) {
     if (await closedRange(tx, item.start, item.end)) return "closed";
     await tx.leave.update({ where: { id }, data: { status, decidedAt: new Date(), decidedById: actor.id } });
     if (actor.role === "CEO") await audit(tx, actor, "Decisão de afastamento", "Afastamento", id, { status: item.status }, { status });
+    await notify(tx, item.userId, "decisao-afastamento-" + id, "Seu pedido de afastamento foi " + (status === "APPROVED" ? "aprovado." : "recusado."));
     return "decision";
   });
 }

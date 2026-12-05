@@ -27,3 +27,5 @@ As operações de folha adquirem o lock de PeriodClose antes de gravar. PeriodEv
 PunchCounter serializa a numeração global após o bloqueio da pessoa. Uma reversão desfaz conjuntamente o número reservado e a batida. AuditLog registra as mudanças na transação do domínio. LoginEvent conserva os eventos de acesso. A exportação CSV e a página imprimível usam o mesmo cálculo e filtro de escopo.
 
 A gestão usa locks de pessoa e equipe, auditoria transacional e revisão por dia. O lote reaproveita changeShift em uma transação compartilhada. A pré-visualização do CSV não persiste dados, e a confirmação verifica novamente o escopo. O servidor calcula a distância geográfica e avalia a política de IP no registro da batida.
+
+Notificações são persistidas junto à operação de origem. O cron deduplica por destinatário e chave do evento, verifica escalas e processa e-mails pendentes com reserva temporária. O service worker usa cache apenas para recursos públicos do shell e a página offline.

@@ -10,11 +10,12 @@ export default async function Workspace({ children }: { children: React.ReactNod
   const user = await requireUser();
   const links: Destination[] = ["/", "/escala", "/historico"];
   if (user.role === "SUPERVISOR") links.push("/equipe", "/resumo");
+  if (user.role === "REVIEWER") links.push("/resumo");
   if (user.role !== "EMPLOYEE") links.push("/ajustes");
   if (user.role === "CEO") links.push("/ceo");
 
   if (user.role === "CEO" || user.role === "SUPERVISOR") links.push("/gestao");
-  links.push("/espelho", "/afastamentos", "/conta");
+  links.push("/espelho", "/afastamentos", "/notificacoes", "/conta");
   const account = <div className="grid gap-3 border-t border-slate-700 pt-4">
     <div className="flex items-center gap-3">
       <UserRound size={19} className="shrink-0 text-amber-400" aria-hidden />

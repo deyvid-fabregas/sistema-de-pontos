@@ -1,5 +1,6 @@
 import { Prisma, type Role } from "@prisma/client";
 import { db, lockTeam, withLockedUser } from "./db";
+import { notify, notifyApprovers } from "./notifications";
 import { locationCheck, type Coordinates } from "./location";
 import { audit } from "./audit";
 import { lockMonth, nonNegativeSetting } from "./periods";
@@ -109,13 +110,14 @@ export function changeShift(actor: Actor, userId: number, day: string, start: st
     const existing = await tx.shift.findUnique({ where: { userId_day: key } });
     if (existing && existing.start === plan.start && existing.end === plan.end && existing.pauses === plan.pauses) return "unchanged";
     const shift = await tx.shift.upsert({ where: { userId_day: key }, update: plan, create: { ...key, ...plan } });
-    await tx.shiftEdit.create({
+    const edit = await tx.shiftEdit.create({
       data: {
         shiftId: shift.id, editorId: actor.id, changedAt: new Date(),
         before: existing ? { start: existing.start, end: existing.end, pauses: existing.pauses } : Prisma.DbNull,
         warningsConfirmed: warnings.length > 0 && confirmed, after: plan,
       },
     });
+    await notify(tx, userId, "escala-" + edit.id, "Sua escala foi alterada para " + day + ".");
     return "shift";
   };
   return transaction ? save(transaction) : withLockedUser(userId, save);
@@ -128,7 +130,7 @@ export function requestAdjustment(actor: Actor, day: string, slot: string, opera
     && [day, addDays(day, 1)].includes(localDay) ? localInstant(localDay, time) : null;
   if (operation === "set" && (!proposedAt || proposedAt > new Date())) return Promise.resolve("invalid");
   return withLockedUser(actor.id, async tx => {
-    const user = await tx.user.findUnique({ where: { id: actor.id }, select: { active: true } });
+    const user = await tx.user.findUnique({ where: { id: actor.id }, select: { active: true, role: true, teamId: true, id: true } });
     if (!user?.active) return "denied";
     if (await lockMonth(tx, day.slice(0, 7))) return "closed";
     if (proposedAt && dayKey(proposedAt).slice(0, 7) !== day.slice(0, 7) && await lockMonth(tx, dayKey(proposedAt).slice(0, 7))) return "closed";
@@ -137,7 +139,8 @@ export function requestAdjustment(actor: Actor, day: string, slot: string, opera
     if (state.requests.some(item => item.slot === slot && item.status === "PENDING")) return "pending";
     const current = state.events.get(slot);
     if ((!current && !proposedAt) || (current && proposedAt?.getTime() === current.getTime())) return "unchanged";
-    await tx.adjustment.create({ data: { userId: actor.id, day, slot, proposedAt, reason, attachmentKey, createdAt: new Date() } });
+    const item = await tx.adjustment.create({ data: { userId: actor.id, day, slot, proposedAt, reason, attachmentKey, createdAt: new Date() } });
+    await notifyApprovers(tx, user, "ajuste-" + item.id);
     return "request";
   });
 }
@@ -163,6 +166,7 @@ export async function decideAdjustment(actor: Actor, id: number, decision: strin
     }
     await tx.adjustment.update({ where: { id }, data: { status: decision, decisionReason: decision === "REJECTED" ? reason.trim() : null, decidedByRole: actor.role, decidedById: actor.id, decidedAt: new Date() } });
     if (actor.role === "CEO") await audit(tx, actor, "Decisão de ajuste", "Ajuste", id, { status: item.status }, { status: decision, reason });
+    await notify(tx, item.userId, "decisao-ajuste-" + id, "Seu ajuste de " + item.day + " foi " + (decision === "APPROVED" ? "aprovado." : "recusado."));
     return "decision";
   });
 }
@@ -175,13 +179,16 @@ export function managedTeams(actor: Actor) {
   });
 }
 
-export function reviewQueue(actor: Actor) {
+export function reviewQueue(actor: Actor, filters: { page?: number; status?: string; from?: string; to?: string; search?: string } = {}) {
   if (actor.role === "EMPLOYEE") return Promise.resolve([]);
   const users: Prisma.UserWhereInput = actor.role === "CEO" ? {} : actor.role === "SUPERVISOR"
     ? { role: "EMPLOYEE", team: { supervisorId: actor.id } }
     : { role: "SUPERVISOR", team: { reviewerId: actor.id } };
   return db.adjustment.findMany({
-    where: { userId: { not: actor.id }, user: users },
+    where: { userId: { not: actor.id }, user: { ...users, name: { contains: filters.search?.slice(0,191) } },
+      status: ["PENDING","APPROVED","REJECTED","CANCELLED"].includes(filters.status ?? "") ? filters.status as import("@prisma/client").Status : undefined,
+      day: { gte: filters.from && validDay(filters.from) ? filters.from : undefined, lte: filters.to && validDay(filters.to) ? filters.to : undefined } },
+    skip: 30 * ((filters.page ?? 1) - 1), take: 31,
     include: { user: { select: { name: true } }, decidedBy: { select: { name: true } } },
     orderBy: [{ status: "asc" }, { createdAt: "desc" }, { id: "desc" }],
   });

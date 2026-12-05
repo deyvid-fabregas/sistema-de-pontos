@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Building2, CalendarDays, ClipboardCheck, Clock3, History, Menu, Users, X } from "lucide-react";
+import { Bell, BarChart3, Building2, CalendarDays, ClipboardCheck, Clock3, History, Menu, Users, X } from "lucide-react";
 
 const pages = {
   "/": { title: "Hoje", icon: Clock3 },
@@ -15,6 +15,7 @@ const pages = {
   "/afastamentos": { title: "Afastamentos", icon: CalendarDays },
   "/espelho": { title: "Espelho mensal", icon: History },
   "/gestao": { title: "Gestão de pessoal", icon: Users },
+  "/notificacoes": { title: "Notificações", icon: Bell },
   "/conta": { title: "Minha conta", icon: Users },
   "/ceo": { title: "Painel CEO", icon: Building2 },
 };

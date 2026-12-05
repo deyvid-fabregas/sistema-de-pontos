@@ -84,3 +84,5 @@ O painel CEO fecha e reabre meses. Em **Afastamentos**, solicite folga ou féria
 Configure `COMPANY_NAME` e `COMPANY_CNPJ` antes de registrar batidas. Use **Hoje** ou **Histórico** para imprimir um comprovante e **Espelho mensal** para baixar o CSV ou imprimir por pessoa ou equipe. Em **Painel CEO**, consulte as operações auditadas e os acessos. O comando de seed numera os registros de demonstração após sua criação.
 
 Em **Gestão de pessoal**, o CEO edita contas, equipes, feriados e políticas de localização. Supervisores e CEO podem importar CSV com cabeçalho `nome;e-mail;equipe`, administrar seus modelos e aplicar escalas por período. Para copiar uma semana, informe uma semana de origem e um destino de segunda a domingo. No celular, o navegador precisa de contexto seguro para compartilhar localização.
+
+Rode `npm run jobs:reminders` a cada cinco minutos. Para enviar e-mail, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`. O sino mostra notificações dentro do sistema. A aparência acompanha o modo escuro do dispositivo. A aplicação instalada informa quando está offline e exige conexão para registrar o ponto.

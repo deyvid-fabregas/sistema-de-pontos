@@ -25,3 +25,7 @@ O componente `Brand` reúne o ícone HardHat, AÉCIO CONSTRUTORA e a assinatura 
 - Use `EmptyState` nas listas sem registros, pedidos ou integrantes.
 - Use `.grid-table` dentro de `.table-scroll`, com cabeçalhos de coluna e região nomeada que possa receber foco. Em telas estreitas, a rolagem fica na tabela.
 - A navegação lateral fixa aparece a partir de 1024 px. A barra inferior tem quatro posições no mobile, com links diretos conforme o perfil e menu para os demais destinos quando necessário.
+
+## Modo escuro
+
+A interface acompanha a preferência de aparência do dispositivo. Use superfícies Slate 800 sobre Slate 900, texto Slate 100, bordas Slate 600 e âmbar para foco e ações. Os comprovantes continuam com fundo claro na impressão.
