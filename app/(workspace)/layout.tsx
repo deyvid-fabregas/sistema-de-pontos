@@ -13,6 +13,7 @@ export default async function Workspace({ children }: { children: React.ReactNod
   if (user.role !== "EMPLOYEE") links.push("/ajustes");
   if (user.role === "CEO") links.push("/ceo");
 
+  if (user.role === "CEO" || user.role === "SUPERVISOR") links.push("/gestao");
   links.push("/espelho", "/afastamentos", "/conta");
   const account = <div className="grid gap-3 border-t border-slate-700 pt-4">
     <div className="flex items-center gap-3">

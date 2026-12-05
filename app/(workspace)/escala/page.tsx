@@ -1,3 +1,4 @@
+import { db } from "../../../lib/db";
 import { requireUser } from "../../../lib/auth";
 import { clock, dayKey, shortDay } from "../../../lib/time";
 import { selectedWeek, weeklyShifts } from "../../../lib/views";
@@ -7,6 +8,7 @@ import { DayLabel, Heading, PlanDetails, WeekNav } from "../../ui";
 export default async function Schedule({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
   const user = await requireUser();
   const week = selectedWeek((await searchParams).semana);
+  const holidays = await db.holiday.findMany({where:{day:{in:week}}});
   const shifts = await weeklyShifts(user.id, week);
   return <>
     <Heading title="Minha escala" description="Consulte os turnos, as folgas e as alterações da semana." />
@@ -15,7 +17,7 @@ export default async function Schedule({ searchParams }: { searchParams: Promise
       {week.map(day => {
         const shift = shifts.find(item => item.day === day);
         return <section key={day} className={`card grid content-start gap-3 ${shift?.edits.length ? "schedule-changed" : ""}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2><DayLabel day={day} /></h2>{shift?.edits.length ? <span className="chip chip-pending">Escala alterada</span> : null}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2><DayLabel day={day} /> {holidays.find(h => h.day === day)?.name}</h2>{shift?.edits.length ? <span className="chip chip-pending">Escala alterada</span> : null}</div>
           <PlanDetails plan={shift} />
           {shift?.edits.map((edit, index) => <details key={edit.id} open={index === 0}>
             <summary className="text-sm font-semibold">{edit.editor.name} · {shortDay(dayKey(edit.changedAt))} às {clock(edit.changedAt)}</summary>

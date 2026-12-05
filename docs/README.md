@@ -82,3 +82,5 @@ Em **Minha conta**, altere a senha. Para desativar ou reativar uma conta, seleci
 O painel CEO fecha e reabre meses. Em **Afastamentos**, solicite folga ou férias e acompanhe a aprovação. As variáveis `ADJUSTMENT_MAX_DAYS` (30) e `LATE_TOLERANCE_MINUTES` (0) controlam o prazo e o indicador de atraso. Configure `UPLOAD_DIR` em diretório privado persistente fora da pasta pública e inclua-o no backup.
 
 Configure `COMPANY_NAME` e `COMPANY_CNPJ` antes de registrar batidas. Use **Hoje** ou **Histórico** para imprimir um comprovante e **Espelho mensal** para baixar o CSV ou imprimir por pessoa ou equipe. Em **Painel CEO**, consulte as operações auditadas e os acessos. O comando de seed numera os registros de demonstração após sua criação.
+
+Em **Gestão de pessoal**, o CEO edita contas, equipes, feriados e políticas de localização. Supervisores e CEO podem importar CSV com cabeçalho `nome;e-mail;equipe`, administrar seus modelos e aplicar escalas por período. Para copiar uma semana, informe uma semana de origem e um destino de segunda a domingo. No celular, o navegador precisa de contexto seguro para compartilhar localização.

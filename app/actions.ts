@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { isIP } from "node:net";
 import { logout, requireUser, setSessionCookie } from "../lib/auth";
 import { authenticate } from "../lib/access";
+import { coordinates } from "../lib/location";
 import { withAttachment } from "../lib/attachments";
 import { cancelAdjustment, changeShift, decideAdjustment, recordPunch, requestAdjustment } from "../lib/service";
 import { validDay } from "../lib/time";
@@ -30,7 +31,7 @@ export async function signOut() {
 
 export async function punch(data: FormData) {
   const user = await requireUser();
-  const result = await recordPunch(user.id, value(data, "day"), value(data, "slot"));
+  const result = await recordPunch(user.id, value(data, "day"), value(data, "slot"), coordinates(data.get("latitude"),data.get("longitude"),data.get("accuracy")), user.ip);
   if (typeof result === "string") redirect(`/?aviso=${result}`);
   const back = new URLSearchParams({ aviso: result.code });
   if (result.code === "early") back.set("liberacao", result.release);

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Balances } from "../../balances";
 import { redirect } from "next/navigation";
 import { administrationDirectory } from "../../../lib/administration";
+import { db } from "../../../lib/db";
 import { requireUser } from "../../../lib/auth";
 import { clock, dayKey, duration, shortDay } from "../../../lib/time";
 import { attendanceIssue, historyRange, selectedWeek, timeHistory, weeklyShifts } from "../../../lib/views";
@@ -24,6 +25,7 @@ export default async function Administration({ searchParams }: { searchParams: P
   const filtered = people.filter(person => (!team || person.teamId === team.id) && (!member || person.id === member.id));
   const selected = member && filtered.includes(member) ? member : undefined;
   const week = selectedWeek(query.semana);
+  const holidays = await db.holiday.findMany({where:{day:{in:week}}});
   const range = historyRange(query.inicio, query.fim);
   const ids = filtered.map(person => person.id);
   const [history, summary, shifts] = await Promise.all([
@@ -80,7 +82,7 @@ export default async function Administration({ searchParams }: { searchParams: P
           {week.map(day => {
             const shift = shifts.find(item => item.day === day);
             return <article key={day} className={shift?.edits.length ? "card schedule-changed grid content-start gap-3" : "card grid content-start gap-3"}>
-              <h3 className="font-bold"><DayLabel day={day} /></h3>{shift?.edits.length ? <span className="chip chip-pending w-fit">Escala alterada</span> : null}<PlanDetails plan={shift} />
+              <h3 className="font-bold"><DayLabel day={day} /> {holidays.find(h => h.day === day)?.name}</h3>{shift?.edits.length ? <span className="chip chip-pending w-fit">Escala alterada</span> : null}<PlanDetails plan={shift} />
               <form action={saveGlobalShift} className="grid gap-3">
                 <input type="hidden" name="day" value={day} /><input type="hidden" name="member" value={selected.id} />
                 <input type="hidden" name="equipe" value={team?.id ?? ""} />

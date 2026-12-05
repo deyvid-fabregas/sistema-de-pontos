@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Role } from "@prisma/client";
 import { administrationDirectory, createAccount } from "../lib/administration";
+import { editTeam, editAccount } from "../lib/management";
+import { previewImport, confirmImport } from "../lib/import-employees";
+import { locationCheck, coordinates } from "../lib/location";
+import { saveTemplate, applySchedule } from "../lib/bulk";
 import { monthlyReport, csv } from "../lib/reports";
 import { setPeriod } from "../lib/periods";
 import { saveLeave, decideLeave } from "../lib/leaves";
@@ -233,9 +237,27 @@ async function run() {
     assert.equal(await removeEmployee(supervisor, secondTeam.id, employee.id), "team-member");
     assert.equal((await timeHistory([employee.id], past, past))(employee.id, past).originals[0].at.getTime(), original.getTime());
     assert.equal(await moveTeamMember(ceo, employee.id, team.id), "team-member");
+    assert.equal(await editTeam(supervisor,team.id,"rename","Equipe nova",0),"denied");
+    assert.equal(await editTeam(ceo,team.id,"delete","",0),"team-not-empty");
+    assert.equal(await editAccount(ceo,reviewer.id,reviewer.name,reviewer.email,"EMPLOYEE"),"team-leader");
+    const file="nome;e-mail;equipe\nImportação de teste;"+reference+"-csv@test.example;"+team.name;
+    assert.ok((await previewImport(outsider,file))[0].error);
+    assert.ok(await confirmImport(supervisor,file));
+    ids.push((await db.user.findUniqueOrThrow({where:{email:reference+"-csv@test.example"}})).id);
+    assert.equal(await confirmImport(supervisor,file),null);
+    const policy={latitude:0,longitude:0,radius:100,allowedIps:null,locationMode:"BLOQUEAR"};
+    assert.equal(locationCheck(policy,coordinates("0","1","5")).blocked,true);
+    assert.equal(locationCheck(policy,coordinates("0","0","5")).blocked,false);
+    assert.equal(locationCheck(policy,null).blocked,true);
+    assert.equal(await saveTemplate(supervisor,reference,"08:00","12:00",""),"template");
+    const template=await db.shiftTemplate.findFirstOrThrow({where:{creatorId:supervisor.id,name:reference}});
+    const batch={team:team.id,person:employee.id,start:addDays(today,14),end:addDays(today,14),source:"",template:template.id,weekdays:[0,1,2,3,4,5,6],confirmed:false,includeHolidays:true};
+    assert.equal(await applySchedule(outsider,batch),"denied");
+    assert.equal(await applySchedule(supervisor,batch),"shift");
     console.log("Integração OK: contas, gestão e transferência de equipes, escopo do histórico, escalas, concorrência e ajustes.");
   } finally {
     await db.$transaction([
+      db.shiftTemplate.deleteMany({where:{creatorId:{in:ids}}}),
       db.leave.deleteMany({ where: { userId: { in: ids } } }),
       db.loginAttempt.deleteMany({ where: { ip: testIp } }),
       db.loginLock.deleteMany({ where: { scope: { in: [digest("ip:" + testIp), digest("email:" + reference + "-account@test.example"), digest("email:" + reference + "-1@test.example")] } } }),

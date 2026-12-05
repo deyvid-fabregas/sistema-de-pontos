@@ -50,6 +50,11 @@ model Team {
   name         String @unique
   supervisorId Int
   reviewerId   Int
+  latitude Float?
+  longitude Float?
+  radius Int?
+  locationMode LocationMode @default(REGISTRAR)
+  allowedIps String? @db.Text
   supervisor   User   @relation("Supervisor", fields: [supervisorId], references: [id])
   reviewer     User   @relation("Reviewer", fields: [reviewerId], references: [id])
   members      User[] @relation("Members")
@@ -92,6 +97,11 @@ model Punch {
   userId  Int
   day     String   @db.Char(10)
   nsr Int? @unique
+  latitude Float?
+  longitude Float?
+  accuracy Float?
+  locationStatus String?
+  ip String?
   employeeName String?
   companyName String?
   companyCnpj String?
@@ -206,4 +216,24 @@ model LoginEvent {
   ip String
   at DateTime @default(now())
   @@index([email, at])
+}
+
+enum LocationMode {
+  REGISTRAR
+  BLOQUEAR
+}
+
+model ShiftTemplate {
+  id Int @id @default(autoincrement())
+  name String
+  start String @db.Char(5)
+  end String @db.Char(5)
+  pauses String @default("")
+  creatorId Int
+  @@unique([creatorId,name])
+}
+
+model Holiday {
+  day String @id @db.Char(10)
+  name String
 }

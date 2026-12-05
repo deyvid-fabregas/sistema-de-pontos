@@ -1,5 +1,6 @@
 import { Prisma, type Role } from "@prisma/client";
 import { db, lockTeam, withLockedUser } from "./db";
+import { locationCheck, type Coordinates } from "./location";
 import { audit } from "./audit";
 import { lockMonth, nonNegativeSetting } from "./periods";
 import { activeDay, effective, nextSlot, parsePlan, plannedTimes, slots, validSequence, type Plan } from "./work";
@@ -42,7 +43,7 @@ export async function todayState(client: Prisma.TransactionClient, userId: numbe
   return { ...view, next, alreadyRecorded: view.originals.some(punch => punch.slot === next) };
 }
 
-export function recordPunch(userId: number, day: string, slot: string) {
+export function recordPunch(userId: number, day: string, slot: string, point: Coordinates | null = null, ip?: string) {
   if (!validDay(day) || !slots.includes(slot)) return Promise.resolve("invalid");
   return withLockedUser(userId, async tx => {
     const now = new Date();
@@ -56,9 +57,14 @@ export function recordPunch(userId: number, day: string, slot: string) {
     }
     state.events.set(slot, now);
     if (!validSequence(state.events)) return "sequence";
-    const person = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true } });
+    const person = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, teamId: true, active: true } });
+    if (!person.active) return "denied";
+    if (person.teamId) await lockTeam(tx, person.teamId);
+    const team = person.teamId ? await tx.team.findUnique({where:{id:person.teamId}}) : null;
+    const check = locationCheck(team,point,ip);
+    if (check.blocked) return "location-blocked";
     const counter = await tx.punchCounter.update({ where: { id: 1 }, data: { value: { increment: 1 } } });
-    await tx.punch.create({ data: { userId, day, slot, at: now, nsr: counter.value, employeeName: person.name, companyName: process.env.COMPANY_NAME, companyCnpj: process.env.COMPANY_CNPJ } });
+    await tx.punch.create({ data: { userId, day, slot, at: now, ...point, ip, locationStatus: check.status, nsr: counter.value, employeeName: person.name, companyName: process.env.COMPANY_NAME, companyCnpj: process.env.COMPANY_CNPJ } });
     return "punch";
   });
 }
@@ -72,11 +78,11 @@ export function entryRestriction(role: Role, day: string, plan: Plan | null | un
   return now < releaseAt ? { code: "early", release: clock(releaseAt) } as const : null;
 }
 
-export function changeShift(actor: Actor, userId: number, day: string, start: string, end: string, pauses: string, confirmed = false) {
+export function changeShift(actor: Actor, userId: number, day: string, start: string, end: string, pauses: string, confirmed = false, transaction?: Prisma.TransactionClient) {
   const plan = parsePlan(start, end, pauses);
   if (actor.role !== "SUPERVISOR" && actor.role !== "CEO") return Promise.resolve("denied");
   if (!validDay(day) || !plan || (plan.start && !plannedTimes(day, plan))) return Promise.resolve("invalid");
-  return withLockedUser(userId, async tx => {
+  const save = async (tx: Prisma.TransactionClient) => {
     const member = await tx.user.findUnique({
       where: { id: userId }, select: { teamId: true, role: true },
     });
@@ -111,7 +117,8 @@ export function changeShift(actor: Actor, userId: number, day: string, start: st
       },
     });
     return "shift";
-  });
+  };
+  return transaction ? save(transaction) : withLockedUser(userId, save);
 }
 
 export function requestAdjustment(actor: Actor, day: string, slot: string, operation: string, localDay: string, time: string, reason: string, attachmentKey?: string) {

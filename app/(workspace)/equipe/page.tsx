@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { db } from "../../../lib/db";
 import { requireUser } from "../../../lib/auth";
 import { managedTeams } from "../../../lib/service";
 import { historyRange, selectedWeek, timeHistory, weeklyShifts } from "../../../lib/views";
@@ -14,6 +15,7 @@ export default async function TeamSchedule({ searchParams }: {
   if (user.role !== "SUPERVISOR") redirect("/");
   const query = await searchParams;
   const week = selectedWeek(query.semana);
+  const holidays = await db.holiday.findMany({where:{day:{in:week}}});
   const teams = await managedTeams(user);
   const members = teams.flatMap(team => team.members);
   const member = members.find(item => String(item.id) === query.pessoa) ?? members[0];
@@ -77,7 +79,7 @@ export default async function TeamSchedule({ searchParams }: {
         {week.map(day => {
           const shift = shifts.find(item => item.day === day);
           return <section key={day} className={shift?.edits.length ? "card schedule-changed grid content-start gap-3" : "card grid content-start gap-3"}>
-            <h2><DayLabel day={day} /></h2>{shift?.edits.length ? <span className="chip chip-pending w-fit">Escala alterada</span> : null}<PlanDetails plan={shift} />
+            <h2><DayLabel day={day} /> {holidays.find(h => h.day === day)?.name}</h2>{shift?.edits.length ? <span className="chip chip-pending w-fit">Escala alterada</span> : null}<PlanDetails plan={shift} />
             {member.id !== user.id && <form action={saveShift} className="grid gap-3">
               <input type="hidden" name="day" value={day} /><input type="hidden" name="member" value={member.id} />
               <input type="hidden" name="inicio" value={range.from} /><input type="hidden" name="fim" value={range.to} />

@@ -14,6 +14,7 @@ const pages = {
   "/ajustes": { title: "Ajustes", icon: ClipboardCheck },
   "/afastamentos": { title: "Afastamentos", icon: CalendarDays },
   "/espelho": { title: "Espelho mensal", icon: History },
+  "/gestao": { title: "Gestão de pessoal", icon: Users },
   "/conta": { title: "Minha conta", icon: Users },
   "/ceo": { title: "Painel CEO", icon: Building2 },
 };
