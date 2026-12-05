@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Role } from "@prisma/client";
 import { administrationDirectory, createAccount } from "../lib/administration";
+import { monthlyReport, csv } from "../lib/reports";
 import { setPeriod } from "../lib/periods";
 import { saveLeave, decideLeave } from "../lib/leaves";
 import { authenticate, changePassword, digest, setActive } from "../lib/access";
@@ -156,6 +157,18 @@ async function run() {
     for (const slot of ["B1_START", "B1_END", "OUT"]) assert.equal(await recordPunch(employee.id, today, slot), "punch");
     assert.equal(await db.punch.count({ where: { userId: employee.id, day: today } }), 4);
 
+    const marks = await db.punch.findMany({ where: { userId: employee.id, day: today }, orderBy: { id: "asc" } });
+    assert.equal(new Set(marks.map(p => p.nsr)).size, 4);
+    assert.ok(marks.every(p => p.nsr !== null));
+    assert.equal(await monthlyReport(outsider, today.slice(0,7), employee.id, null), null);
+    assert.ok((await monthlyReport(supervisor, today.slice(0,7), employee.id, null))?.length);
+    assert.ok(csv([["=abc", "maçã"]]).startsWith("\uFEFF\"'=abc\";"));
+    const prior = await db.punchCounter.findUniqueOrThrow({ where: { id: 1 } });
+    await assert.rejects(db.$transaction(async tx => {
+      await tx.punchCounter.update({ where: { id: 1 }, data: { value: { increment: 1 } } });
+      throw new Error("Rollback do teste");
+    }));
+    assert.equal((await db.punchCounter.findUniqueOrThrow({ where: { id: 1 } })).value, prior.value);
     const original = localInstant(past, "08:15")!;
     await db.punch.create({ data: { userId: employee.id, day: past, slot: "IN", at: original } });
     assert.equal(await requestAdjustment(employee, past, "IN", "set", past, "08:00", "Corrigir a entrada registrada"), "request");

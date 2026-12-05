@@ -91,6 +91,10 @@ model Punch {
   id      Int      @id @default(autoincrement())
   userId  Int
   day     String   @db.Char(10)
+  nsr Int? @unique
+  employeeName String?
+  companyName String?
+  companyCnpj String?
   slot    String   @db.VarChar(24)
   at      DateTime
   user    User     @relation(fields: [userId], references: [id])
@@ -174,4 +178,32 @@ model Leave {
   createdAt DateTime @default(now())
   attachmentKey String? @unique
   @@index([userId,status,start,end])
+}
+
+model PunchCounter {
+  id Int @id
+  value Int
+}
+
+model AuditLog {
+  id Int @id @default(autoincrement())
+  actorId Int
+  action String
+  targetType String
+  targetId String
+  before Json?
+  after Json?
+  ip String?
+  at DateTime @default(now())
+  @@index([targetType, targetId, at])
+  @@index([actorId, at])
+}
+
+model LoginEvent {
+  id Int @id @default(autoincrement())
+  email String
+  success Boolean
+  ip String
+  at DateTime @default(now())
+  @@index([email, at])
 }

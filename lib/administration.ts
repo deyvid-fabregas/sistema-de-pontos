@@ -1,4 +1,5 @@
 import { Prisma, Role } from "@prisma/client";
+import { audit } from "./audit";
 import { db, lockTeam } from "./db";
 import { hashPassword } from "./password";
 import type { Actor } from "./service";
@@ -29,15 +30,12 @@ export async function createAccount(actor: Actor, name: string, email: string, p
   if (teamId !== null && (role === "CEO" || !await db.team.findUnique({ where: { id: teamId }, select: { id: true } }))) return "invalid";
   const passwordHash = await hashPassword(password);
   try {
-    if (supervisor && teamId) {
-      return await db.$transaction(async tx => {
-        if ((await lockTeam(tx, teamId))?.supervisorId !== actor.id) return "denied";
-        await tx.user.create({ data: { name, email, passwordHash, role, teamId, mustChangePassword: true } });
-        return "account";
-      });
-    }
-    await db.user.create({ data: { name, email, passwordHash, role, teamId, mustChangePassword: true } });
-    return "account";
+    return await db.$transaction(async tx => {
+      if (supervisor && teamId && (await lockTeam(tx, teamId))?.supervisorId !== actor.id) return "denied";
+      const user = await tx.user.create({ data: { name, email, passwordHash, role, teamId, mustChangePassword: true } });
+      await audit(tx, actor, "Criação de conta", "Conta", user.id, undefined, { name, email, role, teamId });
+      return "account";
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return "email-used";
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") return "invalid";

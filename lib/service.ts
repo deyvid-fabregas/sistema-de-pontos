@@ -1,10 +1,11 @@
 import { Prisma, type Role } from "@prisma/client";
 import { db, lockTeam, withLockedUser } from "./db";
+import { audit } from "./audit";
 import { lockMonth, nonNegativeSetting } from "./periods";
 import { activeDay, effective, nextSlot, parsePlan, plannedTimes, slots, validSequence, type Plan } from "./work";
 import { addDays, clock, dayKey, localInstant, validClock, validDay } from "./time";
 
-export type Actor = { id: number; role: Role };
+export type Actor = { id: number; role: Role; ip?: string };
 const person = { id: true, name: true, role: true, teamId: true } as const;
 
 export function canReview(actor: Actor, requester: Actor, team: { supervisorId: number; reviewerId: number } | null) {
@@ -55,7 +56,9 @@ export function recordPunch(userId: number, day: string, slot: string) {
     }
     state.events.set(slot, now);
     if (!validSequence(state.events)) return "sequence";
-    await tx.punch.create({ data: { userId, day, slot, at: now } });
+    const person = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true } });
+    const counter = await tx.punchCounter.update({ where: { id: 1 }, data: { value: { increment: 1 } } });
+    await tx.punch.create({ data: { userId, day, slot, at: now, nsr: counter.value, employeeName: person.name, companyName: process.env.COMPANY_NAME, companyCnpj: process.env.COMPANY_CNPJ } });
     return "punch";
   });
 }
@@ -152,6 +155,7 @@ export async function decideAdjustment(actor: Actor, id: number, decision: strin
       if (!validSequence(state.events)) return "sequence";
     }
     await tx.adjustment.update({ where: { id }, data: { status: decision, decisionReason: decision === "REJECTED" ? reason.trim() : null, decidedByRole: actor.role, decidedById: actor.id, decidedAt: new Date() } });
+    if (actor.role === "CEO") await audit(tx, actor, "Decisão de ajuste", "Ajuste", id, { status: item.status }, { status: decision, reason });
     return "decision";
   });
 }

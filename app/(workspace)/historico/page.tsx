@@ -33,6 +33,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
               <section className="grid content-start gap-2"><h3 className="font-semibold">Batidas originais</h3><Events day={day} events={new Map(view.originals.map(item => [item.slot, item.at]))} /></section>
               <section className="grid content-start gap-2"><h3 className="font-semibold">Batidas consideradas</h3><Events day={day} events={view.events} /></section>
             </div>
+        {view.originals.map(p => <a className="secondary w-fit" key={p.id} href={"/comprovante/" + p.id}>Comprovante NSR {p.nsr}</a>)}
             {view.adjustments.length > 0 && <section className="grid gap-2"><h3 className="font-semibold">Pedidos de ajuste</h3>
               {view.adjustments.map(item => <div key={item.id} className="rounded-lg bg-paper p-3 text-sm">
                 <p className="flex flex-wrap items-center gap-2 font-semibold">{label(item.slot)}<AdjustmentStatus status={item.status} /></p>

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Balances } from "../../balances";
 import { redirect } from "next/navigation";
 import { administrationDirectory } from "../../../lib/administration";
@@ -34,6 +35,7 @@ export default async function Administration({ searchParams }: { searchParams: P
 
   return <>
     <Heading title="Painel CEO" description="Gerencie contas e escalas e consulte os registros de toda a empresa." />
+    <Link className="secondary w-fit" href="/ceo/auditoria">Consultar auditoria e acessos</Link>
     <Notice code={query.aviso} />
     <form action={updatePeriod} className="card grid gap-3"><h2>Fechamento de período</h2><label>Mês de referência<input type="month" name="month" defaultValue={today.slice(0, 7)} required /></label><div className="flex gap-2"><button name="operation" value="close" className="button">Fechar mês</button><button name="operation" value="reopen" className="secondary">Reabrir mês</button></div></form>
     {member && <form action={updateActive} className="card grid gap-3"><h2>Acesso de {member.name}</h2>

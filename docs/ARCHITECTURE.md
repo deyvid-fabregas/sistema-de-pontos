@@ -23,3 +23,5 @@ A batida ocorre dentro de `prisma.$transaction`. A transação bloqueia a linha 
 O módulo de acesso serializa o login por e-mail e endereço em LoginLock, verifica a senha e registra LoginAttempt na mesma transação que cria a sessão. A desativação bloqueia os CEOs ativos e a conta afetada. A troca de senha revalida a sessão dentro do lock da pessoa. A decisão de ajuste guarda o papel do decisor no momento da decisão.
 
 As operações de folha adquirem o lock de PeriodClose antes de gravar. PeriodEvent conserva o histórico de fechamento. Os anexos ficam em armazenamento privado com nome aleatório e assinatura de arquivo verificada. A rota de download consulta o proprietário e o escopo atual no banco.
+
+PunchCounter serializa a numeração global após o bloqueio da pessoa. Uma reversão desfaz conjuntamente o número reservado e a batida. AuditLog registra as mudanças na transação do domínio. LoginEvent conserva os eventos de acesso. A exportação CSV e a página imprimível usam o mesmo cálculo e filtro de escopo.

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { audit } from "./audit";
 import { db, withLockedUser } from "./db";
 import { hashPassword, matchesPassword } from "./password";
 
@@ -28,6 +29,7 @@ export function authenticate(email: string, password: string, ip: string) {
     }
     const success = valid && !!user?.active && !blocked;
     await tx.loginAttempt.create({ data: { email, ip, blocked, success, createdAt: now } });
+    await tx.loginEvent.create({ data: { email, success, ip, at: now } });
     if (!success || !user) return null;
     const token = randomBytes(32).toString("base64url");
     const expiresAt = new Date(+now + 12 * 3600000);
@@ -47,7 +49,7 @@ export function changePassword(userId: number, tokenHash: string, current: strin
   });
 }
 
-export function setActive(actorId: number, userId: number, active: boolean) {
+export function setActive(actorId: number, userId: number, active: boolean, ip?: string) {
   return db.$transaction(async tx => {
     const chiefs = await tx.$queryRaw<{ id: number }[]>`SELECT id FROM User WHERE role='CEO' AND active=true ORDER BY id FOR UPDATE`;
     if (!chiefs.some(user => user.id === actorId)) return "denied";
@@ -58,6 +60,7 @@ export function setActive(actorId: number, userId: number, active: boolean) {
     if (!active && await tx.team.count({ where: { OR: [{ supervisorId: userId }, { reviewerId: userId }] } })) return "team-leader";
     await tx.user.update({ where: { id: userId }, data: { active, deactivatedAt: active ? null : new Date() } });
     if (!active) await tx.session.deleteMany({ where: { userId } });
+    await audit(tx, { id: actorId, ip }, active ? "Reativação" : "Desativação", "Conta", userId, { active: !active }, { active });
     return "account-updated";
   }, { isolationLevel: "ReadCommitted" });
 }

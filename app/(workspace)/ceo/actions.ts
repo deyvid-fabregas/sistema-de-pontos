@@ -63,7 +63,7 @@ export async function updateActive(data: FormData) {
   if (actor.role !== "CEO") redirect("/");
   const state = field(data, "active");
   if (state !== "true" && state !== "false") redirect("/ceo?aviso=invalid");
-  const result = await setActive(actor.id, id(field(data, "member")), state === "true");
+  const result = await setActive(actor.id, id(field(data, "member")), state === "true", actor.ip);
   redirect("/ceo?aviso=" + result);
 }
 

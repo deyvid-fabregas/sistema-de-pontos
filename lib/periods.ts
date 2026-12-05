@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { audit } from "./audit";
 import { db } from "./db";
 import { validDay } from "./time";
 import type { Actor } from "./service";
@@ -19,6 +20,7 @@ export async function setPeriod(actor: Actor, month: string, closed: boolean) {
       ? { closedAt: now, closedById: actor.id, reopenedAt: null, reopenedById: null }
       : { reopenedAt: now, reopenedById: actor.id } });
     await tx.periodEvent.create({ data: { month, actorId: actor.id, closed, at: now } });
+    await audit(tx, actor, closed ? "Fechamento" : "Reabertura", "Período", month, { closed: !closed }, { closed });
     return "period-updated";
   });
 }

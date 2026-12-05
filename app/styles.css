@@ -59,3 +59,5 @@
 @media (min-width: 64rem) {
   .workspace-main { padding-bottom: 2.25rem; }
 }
+
+@media print { .workspace-sidebar, .bottom-nav, .bottom-menu { display: none !important; } .workspace-main { margin: 0 !important; padding: 0 !important; } .table-scroll { overflow: visible; } .grid-table { min-width: 0; width: 100%; font-size: 8pt; } tr { break-inside: avoid; } }

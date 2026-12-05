@@ -1,4 +1,5 @@
 import { LeaveType, type Prisma } from "@prisma/client";
+import { audit } from "./audit";
 import { db, lockTeam, withLockedUser } from "./db";
 import { canReview, type Actor } from "./service";
 import { lockMonth } from "./periods";
@@ -44,6 +45,7 @@ export async function decideLeave(actor: Actor, id: number, status: string) {
     if (item.status !== "PENDING") return "stale";
     if (await closedRange(tx, item.start, item.end)) return "closed";
     await tx.leave.update({ where: { id }, data: { status, decidedAt: new Date(), decidedById: actor.id } });
+    if (actor.role === "CEO") await audit(tx, actor, "Decisão de afastamento", "Afastamento", id, { status: item.status }, { status });
     return "decision";
   });
 }

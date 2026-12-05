@@ -58,7 +58,7 @@ npm run build
 npm run test:integration
 ```
 
-O teste de integração usa o MySQL configurado no `.env`, cria registros próprios e os remove ao terminar. Execute em um banco local de desenvolvimento já migrado. Consulte [PROGRESS.md](PROGRESS.md) para ver os resultados da implementação.
+O teste de integração usa o MySQL configurado no `.env`, cria registros próprios e os remove ao terminar. Execute em um banco de teste descartável já migrado. A remoção de batidas de teste consome números da sequência NSR. Consulte [PROGRESS.md](PROGRESS.md) para ver os resultados da implementação.
 
 Exportação de relatórios, envio de e-mails e integração com folha de pagamento ficam para versões futuras.
 
@@ -80,3 +80,5 @@ O Codex encontra as regras do projeto no `AGENTS.md` da raiz.
 Em **Minha conta**, altere a senha. Para desativar ou reativar uma conta, selecione a pessoa nos filtros do **Painel CEO**. Use `npm run sessions:cleanup` para remover sessões vencidas. Ative `TRUST_PROXY_IP=true` somente se a aplicação aceitar conexões exclusivamente de um proxy que sobrescreve X-Real-IP com o endereço do cliente. Sem o proxy, todos os clientes compartilham o limite por endereço.
 
 O painel CEO fecha e reabre meses. Em **Afastamentos**, solicite folga ou férias e acompanhe a aprovação. As variáveis `ADJUSTMENT_MAX_DAYS` (30) e `LATE_TOLERANCE_MINUTES` (0) controlam o prazo e o indicador de atraso. Configure `UPLOAD_DIR` em diretório privado persistente fora da pasta pública e inclua-o no backup.
+
+Configure `COMPANY_NAME` e `COMPANY_CNPJ` antes de registrar batidas. Use **Hoje** ou **Histórico** para imprimir um comprovante e **Espelho mensal** para baixar o CSV ou imprimir por pessoa ou equipe. Em **Painel CEO**, consulte as operações auditadas e os acessos. O comando de seed numera os registros de demonstração após sua criação.

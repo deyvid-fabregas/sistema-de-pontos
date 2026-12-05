@@ -57,6 +57,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
       <section className="card grid content-start gap-4">
         <h2 className="flex items-center gap-2.5"><History size={21} className="text-amber-700" aria-hidden />Batidas do turno</h2>
         <Events events={state.events} day={state.day} />
+        {state.originals.map(p => <a className="secondary w-fit" key={p.id} href={"/comprovante/" + p.id}>Comprovante NSR {p.nsr}</a>)}
         <Link href="/historico" className="secondary w-fit">Ver histórico<ArrowRight size={16} aria-hidden /></Link>
       </section>
     </div>

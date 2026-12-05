@@ -1,5 +1,6 @@
 import { digest } from "./access";
-import { cookies } from "next/headers";
+import { isIP } from "node:net";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 
@@ -20,7 +21,8 @@ export async function requireUser(allowPasswordChange = false) {
   const user = await currentUser();
   if (!user) redirect("/login");
   if (user.mustChangePassword && !allowPasswordChange) redirect("/conta");
-  return user;
+  const address = process.env.TRUST_PROXY_IP === "true" ? (await headers()).get("x-real-ip") : null;
+  return { ...user, ip: address && isIP(address) ? address : undefined };
 }
 
 export async function logout() {
