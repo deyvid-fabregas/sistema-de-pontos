@@ -1,9 +1,10 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { db } from "../lib/db";
-import { logout, requireUser, startSession } from "../lib/auth";
-import { matchesPassword } from "../lib/password";
+import { headers } from "next/headers";
+import { isIP } from "node:net";
+import { logout, requireUser, setSessionCookie } from "../lib/auth";
+import { authenticate } from "../lib/access";
 import { changeShift, decideAdjustment, recordPunch, requestAdjustment } from "../lib/service";
 import { validDay } from "../lib/time";
 
@@ -14,10 +15,11 @@ export async function signIn(data: FormData) {
   const email = value(data, "email").toLowerCase();
   const password = data.get("password");
   if (typeof password !== "string" || password.length > 128 || email.length > 191) redirect("/login?erro=1");
-  const user = await db.user.findUnique({ where: { email } });
-  if (!(await matchesPassword(password, user?.passwordHash)) || !user) redirect("/login?erro=1");
-  await startSession(user.id);
-  redirect("/");
+  const address = process.env.TRUST_PROXY_IP === "true" ? (await headers()).get("x-real-ip") : null;
+  const session = await authenticate(email, password, address && isIP(address) ? address : "local");
+  if (!session) redirect("/login?erro=1");
+  await setSessionCookie(session.token, session.expiresAt);
+  redirect(session.mustChangePassword ? "/conta" : "/");
 }
 
 export async function signOut() {

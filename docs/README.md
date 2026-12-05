@@ -74,3 +74,7 @@ Antes de alterar o projeto, leia em ordem o roteiro acima e os documentos a segu
 Codex, GitHub Copilot, Claude Code e Cursor têm instruções no repositório para seguir essa ordem. Ao concluir uma alteração, registre o resultado e as verificações em [Progresso](PROGRESS.md).
 
 O Codex encontra as regras do projeto no `AGENTS.md` da raiz.
+
+## Contas e sessões
+
+Em **Minha conta**, altere a senha. Para desativar ou reativar uma conta, selecione a pessoa nos filtros do **Painel CEO**. Use `npm run sessions:cleanup` para remover sessões vencidas. Ative `TRUST_PROXY_IP=true` somente se a aplicação aceitar conexões exclusivamente de um proxy que sobrescreve X-Real-IP com o endereço do cliente. Sem o proxy, todos os clientes compartilham o limite por endereço.

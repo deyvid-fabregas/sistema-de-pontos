@@ -1,24 +1,25 @@
-import { createHash, randomBytes } from "node:crypto";
+import { digest } from "./access";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 
 const cookieName = "ponto_session";
-const digest = (token: string) => createHash("sha256").update(token).digest("hex");
+
 
 export async function currentUser() {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token) return null;
   const session = await db.session.findUnique({
     where: { tokenHash: digest(token) },
-    select: { expiresAt: true, user: { select: { id: true, name: true, email: true, role: true, teamId: true } } },
+    select: { expiresAt: true, user: { select: { id: true, name: true, email: true, role: true, teamId: true, mustChangePassword: true, active: true } } },
   });
-  return session && session.expiresAt > new Date() ? session.user : null;
+  return session?.user.active && session.expiresAt > new Date() ? session.user : null;
 }
 
-export async function requireUser() {
+export async function requireUser(allowPasswordChange = false) {
   const user = await currentUser();
   if (!user) redirect("/login");
+  if (user.mustChangePassword && !allowPasswordChange) redirect("/conta");
   return user;
 }
 
@@ -29,11 +30,12 @@ export async function logout() {
   jar.delete(cookieName);
 }
 
-export async function startSession(userId: number) {
+export async function sessionDigest() {
+  return digest((await cookies()).get(cookieName)?.value ?? "");
+}
+
+export async function setSessionCookie(token: string, expiresAt: Date) {
   await logout();
-  const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + 12 * 3600000);
-  await db.session.create({ data: { tokenHash: digest(token), userId, expiresAt } });
   (await cookies()).set(cookieName, token, {
     httpOnly: true, sameSite: "lax", path: "/", expires: expiresAt,
     secure: process.env.SESSION_SECURE_COOKIE !== "false" && process.env.NODE_ENV === "production",

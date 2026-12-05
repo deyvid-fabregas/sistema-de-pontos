@@ -8,11 +8,11 @@ import { AdjustmentStatus, EmptyState, Heading, Notice } from "../../ui";
 
 export default async function Adjustments({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
   const user = await requireUser();
-  if (user.role !== "SUPERVISOR" && user.role !== "REVIEWER") redirect("/");
+  if (user.role === "EMPLOYEE") redirect("/");
   const items = await reviewQueue(user);
   const { aviso } = await searchParams;
   return <>
-    <Heading title="Ajustes de ponto" description={user.role === "REVIEWER" ? "Pedidos de supervisores encaminhados para sua decisão." : "Avalie as solicitações de correção da sua equipe."} />
+    <Heading title="Ajustes de ponto" description={user.role === "CEO" ? "Avalie os pedidos de outras pessoas de toda a empresa." : user.role === "REVIEWER" ? "Pedidos de supervisores encaminhados para sua decisão." : "Avalie as solicitações de correção da sua equipe."} />
     <Notice code={aviso} />
     {!items.length && <EmptyState>Nenhum pedido disponível.</EmptyState>}
     <div className="grid gap-3 sm:grid-cols-2">
@@ -25,7 +25,7 @@ export default async function Adjustments({ searchParams }: { searchParams: Prom
           <input type="hidden" name="id" value={item.id} />
           <button name="decision" value="APPROVED" className="button">Aprovar</button>
           <button name="decision" value="REJECTED" className="secondary">Recusar</button>
-        </form> : item.decidedAt && <p className="small">Decidido por {item.decidedBy?.name} em {shortDay(dayKey(item.decidedAt))} às {clock(item.decidedAt)}</p>}
+        </form> : item.decidedAt && <p className="small">Decidido por {item.decidedBy?.name}{item.decidedByRole === "CEO" && " (CEO)"} em {shortDay(dayKey(item.decidedAt))} às {clock(item.decidedAt)}</p>}
       </article>)}
     </div>
   </>;

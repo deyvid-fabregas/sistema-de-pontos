@@ -12,6 +12,7 @@ const pages = {
   "/equipe": { title: "Minha equipe", short: "Equipe", icon: Users },
   "/resumo": { title: "Resumo semanal", short: "Resumo", icon: BarChart3 },
   "/ajustes": { title: "Ajustes", icon: ClipboardCheck },
+  "/conta": { title: "Minha conta", icon: Users },
   "/ceo": { title: "Painel CEO", icon: Building2 },
 };
 

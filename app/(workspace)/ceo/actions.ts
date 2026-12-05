@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { setActive } from "../../../lib/access";
 import { createAccount } from "../../../lib/administration";
 import { requireUser } from "../../../lib/auth";
 import { changeShift } from "../../../lib/service";
@@ -54,4 +55,13 @@ export async function saveGlobalShift(data: FormData) {
     if (key === "equipe" ? id(value) > 0 : validDay(value)) back.set(key, value);
   }
   redirect(`/ceo?${back}#escalas`);
+}
+
+export async function updateActive(data: FormData) {
+  const actor = await requireUser();
+  if (actor.role !== "CEO") redirect("/");
+  const state = field(data, "active");
+  if (state !== "true" && state !== "false") redirect("/ceo?aviso=invalid");
+  const result = await setActive(actor.id, id(field(data, "member")), state === "true");
+  redirect("/ceo?aviso=" + result);
 }

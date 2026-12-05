@@ -5,14 +5,17 @@ import type { Actor } from "./service";
 export async function createTeam(actor: Actor, name: string, supervisorId: number, reviewerId: number) {
   if (actor.role !== "CEO") return "denied";
   if (name.length < 2 || name.length > 191) return "invalid";
-  const [supervisor, reviewer] = await Promise.all([
-    db.user.findFirst({ where: { id: supervisorId, role: "SUPERVISOR" }, select: { id: true } }),
-    db.user.findFirst({ where: { id: reviewerId, role: "REVIEWER" }, select: { id: true } }),
-  ]);
-  if (!supervisor || !reviewer) return "invalid";
   try {
-    await db.team.create({ data: { name, supervisorId, reviewerId } });
-    return "team-created";
+    return await db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM User WHERE id IN (${supervisorId}, ${reviewerId}) ORDER BY id FOR UPDATE`;
+      const [supervisor, reviewer] = await Promise.all([
+        tx.user.findFirst({ where: { id: supervisorId, active: true, role: "SUPERVISOR" }, select: { id: true } }),
+        tx.user.findFirst({ where: { id: reviewerId, active: true, role: "REVIEWER" }, select: { id: true } }),
+      ]);
+      if (!supervisor || !reviewer) return "invalid";
+      await tx.team.create({ data: { name, supervisorId, reviewerId } });
+      return "team-created";
+    });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return "team-name-used";
     throw error;
@@ -22,7 +25,7 @@ export async function createTeam(actor: Actor, name: string, supervisorId: numbe
 export async function changeTeamSupervisor(actor: Actor, teamId: number, supervisorId: number) {
   if (actor.role !== "CEO") return "denied";
   return withLockedUser(supervisorId, async tx => {
-    const supervisor = await tx.user.findFirst({ where: { id: supervisorId, role: "SUPERVISOR" }, select: { id: true } });
+    const supervisor = await tx.user.findFirst({ where: { id: supervisorId, active: true, role: "SUPERVISOR" }, select: { id: true } });
     if (!supervisor || !await lockTeam(tx, teamId)) return "invalid";
     await tx.team.update({ where: { id: teamId }, data: { supervisorId } });
     return "team-supervisor";
@@ -32,8 +35,8 @@ export async function changeTeamSupervisor(actor: Actor, teamId: number, supervi
 export function moveTeamMember(actor: Actor, userId: number, destinationId: number | null) {
   if (actor.role !== "CEO") return Promise.resolve("denied");
   return withLockedUser(userId, async tx => {
-    const user = await tx.user.findUnique({ where: { id: userId }, select: { teamId: true, role: true } });
-    if (!user || (user.role !== "EMPLOYEE" && user.role !== "SUPERVISOR")) return "invalid";
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { teamId: true, role: true, active: true } });
+    if (!user?.active || (user.role !== "EMPLOYEE" && user.role !== "SUPERVISOR")) return "invalid";
     if (user.teamId === destinationId) return "unchanged";
     if (destinationId !== null && !await lockTeam(tx, destinationId)) return "invalid";
     await tx.user.update({ where: { id: userId }, data: { teamId: destinationId } });
@@ -50,7 +53,7 @@ export async function addExistingEmployee(actor: Actor, teamId: number, email: s
   return withLockedUser(user.id, async tx => {
     if ((await lockTeam(tx, teamId))?.supervisorId !== actor.id) return "denied";
     const result = await tx.user.updateMany({
-      where: { id: user.id, role: "EMPLOYEE", teamId: null }, data: { teamId },
+      where: { id: user.id, active: true, role: "EMPLOYEE", teamId: null }, data: { teamId },
     });
     return result.count ? "team-member" : "employee-unavailable";
   });

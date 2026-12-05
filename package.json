@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
+    "sessions:cleanup": "tsx scripts/cleanup-sessions.ts",
     "start": "next start",
     "typecheck": "prisma generate && tsc --noEmit",
     "db:migrate": "prisma migrate deploy",

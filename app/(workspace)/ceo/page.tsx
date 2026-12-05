@@ -5,7 +5,7 @@ import { clock, dayKey, duration, shortDay } from "../../../lib/time";
 import { attendanceIssue, historyRange, selectedWeek, timeHistory, weeklyShifts } from "../../../lib/views";
 import { type Plan } from "../../../lib/work";
 import { DayLabel, EmptyState, Heading, Notice, PlanDetails, roleName } from "../../ui";
-import { addAccount, saveGlobalShift } from "./actions";
+import { addAccount, saveGlobalShift, updateActive } from "./actions";
 import { PointHistory } from "../../point-history";
 import { TeamManagement } from "./teams";
 
@@ -34,13 +34,16 @@ export default async function Administration({ searchParams }: { searchParams: P
   return <>
     <Heading title="Painel CEO" description="Gerencie contas e escalas e consulte os registros de toda a empresa." />
     <Notice code={query.aviso} />
-    <TeamManagement people={people} teams={teams} />
+    {member && <form action={updateActive} className="card grid gap-3"><h2>Acesso de {member.name}</h2>
+      <p>Conta {member.active ? "ativa" : "inativa"}</p><input type="hidden" name="member" value={member.id} />
+      <button name="active" value={String(!member.active)} className="secondary justify-self-start">{member.active ? "Desativar conta" : "Reativar conta"}</button></form>}
+    <TeamManagement people={people.filter(person => person.active)} teams={teams} />
     <section className="card grid gap-4">
       <h2>Criar conta</h2>
       <form action={addAccount} className="grid gap-3 sm:grid-cols-2">
         <label>Nome completo<input name="name" minLength={3} maxLength={191} required /></label>
         <label>E-mail<input name="email" type="email" maxLength={191} required /></label>
-        <label>Senha inicial<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label>
+        <label>Senha inicial<input name="password" type="password" autoComplete="new-password" minLength={10} maxLength={128} required /></label>
         <label>Cargo<select name="role">{Object.entries(roleName).map(([role, name]) => <option key={role} value={role}>{name}</option>)}</select></label>
         <label>Equipe e supervisor<select name="team"><option value="">Sem vínculo</option>
           {teams.map(item => <option key={item.id} value={item.id}>{item.name} · {item.supervisor.name}</option>)}

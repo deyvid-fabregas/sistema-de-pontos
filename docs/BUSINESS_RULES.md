@@ -6,7 +6,15 @@
 - Uma alteração efetiva de escala cria uma revisão com autor, instante, valores anteriores e novos. Folga explícita pode ser registrada deixando horários e pausas em branco.
 - O CEO cria equipes com um supervisor e um responsável por ajustes, pode substituir o supervisor responsável e vincular, transferir ou desvincular funcionários e supervisores. A equipe de vínculo de um supervisor é independente das equipes que ele lidera. O CEO pode criar contas de qualquer papel, consultar histórico, resumo semanal e pedidos de ajuste de todas as contas e editar a escala de qualquer usuário.
 - O supervisor cadastra novas contas de funcionário nas equipes que lidera e pode vincular funcionários sem equipe pelo e-mail. Também pode remover funcionários dessas equipes, consultar suas batidas por período e editar turnos, folgas e pausas dos integrantes sob sua responsabilidade. Mudanças de liderança e transferências diretas entre equipes são feitas pelo CEO.
-- Remover ou transferir um integrante mantém a conta, as escalas, as batidas e os pedidos de ajuste. A autorização de supervisão e o encaminhamento dos pedidos pendentes seguem o vínculo atual. O CEO pode consultar todos os pedidos, e a decisão segue a cadeia de aprovação da equipe. Enquanto um funcionário está sem equipe, seu pedido pendente aguarda novo vínculo.
+- Remover ou transferir um integrante mantém a conta, as escalas, as batidas e os pedidos de ajuste. A autorização de supervisão e o encaminhamento dos pedidos pendentes seguem o vínculo atual. O CEO pode decidir qualquer pedido de outra pessoa. Pedidos sem equipe e pedidos do responsável por ajustes seguem para o CEO.
 - O supervisor decide solicitações de integrantes de suas equipes. Solicitações do próprio supervisor são decididas pelo responsável daquela equipe. Autoaprovação e autorrecusa são bloqueadas no servidor.
 - Ajustes podem incluir, corrigir ou excluir uma batida do cálculo. Toda decisão mantém a versão da correção, o motivo, o horário proposto, o decisor e a batida original.
 - Exportação de relatórios, envio de e-mails e integração com folha de pagamento ficam fora da v1.
+
+## Acesso e segregação
+
+Contas existentes mantêm a senha. Novos cadastros exigem troca no primeiro acesso. A pessoa informa a senha atual e escolhe uma nova de 10 a 128 caracteres. A troca encerra as demais sessões. O supervisor consulta sua própria escala e o CEO a edita.
+
+A desativação preserva vínculos e registros. O último CEO ativo e os responsáveis atuais pela supervisão ou pelos ajustes de equipes precisam de substituição antes da desativação.
+
+O login usa janelas móveis por e-mail e por IP. Cinco falhas em 15 minutos bloqueiam por 15 minutos a partir da quinta falha. Dez falhas na última hora estendem o bloqueio até 30 minutos após a última falha. Tentativas bloqueadas ficam registradas e não prolongam a janela.

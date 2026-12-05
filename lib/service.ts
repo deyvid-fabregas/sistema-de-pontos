@@ -7,7 +7,9 @@ export type Actor = { id: number; role: Role };
 const person = { id: true, name: true, role: true, teamId: true } as const;
 
 export function canReview(actor: Actor, requester: Actor, team: { supervisorId: number; reviewerId: number } | null) {
-  if (!team || actor.id === requester.id) return false;
+  if (actor.id === requester.id) return false;
+  if (actor.role === "CEO") return true;
+  if (!team) return false;
   return requester.role === "SUPERVISOR"
     ? actor.role === "REVIEWER" && team.reviewerId === actor.id
     : requester.role === "EMPLOYEE" && actor.role === "SUPERVISOR" && team.supervisorId === actor.id;
@@ -75,7 +77,7 @@ export function changeShift(actor: Actor, userId: number, day: string, start: st
     });
     if (!member) return "denied";
     if (actor.role === "SUPERVISOR") {
-      if (!member.teamId || member.role === "CEO") return "denied";
+      if (actor.id === userId || !member.teamId || member.role === "CEO") return "denied";
       if ((await lockTeam(tx, member.teamId))?.supervisorId !== actor.id) return "denied";
     }
     const key = { userId, day };
@@ -100,10 +102,8 @@ export function requestAdjustment(actor: Actor, day: string, slot: string, opera
     && [day, addDays(day, 1)].includes(localDay) ? localInstant(localDay, time) : null;
   if (operation === "set" && (!proposedAt || proposedAt > new Date())) return Promise.resolve("invalid");
   return withLockedUser(actor.id, async tx => {
-    const user = await tx.user.findUnique({ where: { id: actor.id }, include: { team: { include: { supervisor: true, reviewer: true } } } });
-    if (!user?.team) return "denied";
-    const approver = user.role === "SUPERVISOR" ? user.team.reviewer : user.team.supervisor;
-    if (!canReview(approver, user, user.team)) return "denied";
+    const user = await tx.user.findUnique({ where: { id: actor.id }, select: { active: true } });
+    if (!user?.active) return "denied";
     const state = (await timeline(tx, actor.id, day, day))(day);
     if (state.requests.some(item => item.slot === slot && item.status === "PENDING")) return "pending";
     const current = state.events.get(slot);
@@ -119,8 +119,8 @@ export async function decideAdjustment(actor: Actor, id: number, decision: strin
   if (!target || target.userId === actor.id) return "denied";
   return withLockedUser(target.userId, async tx => {
     const item = await tx.adjustment.findUnique({ where: { id }, include: { user: true } });
-    if (!item?.user.teamId) return "denied";
-    const team = await lockTeam(tx, item.user.teamId);
+    if (!item) return "denied";
+    const team = item.user.teamId ? await lockTeam(tx, item.user.teamId) : null;
     if (!canReview(actor, item.user, team ?? null)) return "denied";
     if (item.status !== "PENDING") return "stale";
     if (decision === "APPROVED") {
@@ -129,7 +129,7 @@ export async function decideAdjustment(actor: Actor, id: number, decision: strin
       else state.events.delete(item.slot);
       if (!validSequence(state.events)) return "sequence";
     }
-    await tx.adjustment.update({ where: { id }, data: { status: decision, decidedById: actor.id, decidedAt: new Date() } });
+    await tx.adjustment.update({ where: { id }, data: { status: decision, decidedByRole: actor.role, decidedById: actor.id, decidedAt: new Date() } });
     return "decision";
   });
 }
@@ -138,13 +138,13 @@ export function managedTeams(actor: Actor) {
   if (actor.role !== "SUPERVISOR") return Promise.resolve([]);
   return db.team.findMany({
     where: { supervisorId: actor.id }, orderBy: { name: "asc" },
-    include: { members: { where: { role: { not: "CEO" } }, select: person, orderBy: { name: "asc" } } },
+    include: { members: { where: { active: true, role: { not: "CEO" } }, select: person, orderBy: { name: "asc" } } },
   });
 }
 
 export function reviewQueue(actor: Actor) {
-  if (actor.role !== "SUPERVISOR" && actor.role !== "REVIEWER") return Promise.resolve([]);
-  const users: Prisma.UserWhereInput = actor.role === "SUPERVISOR"
+  if (actor.role === "EMPLOYEE") return Promise.resolve([]);
+  const users: Prisma.UserWhereInput = actor.role === "CEO" ? {} : actor.role === "SUPERVISOR"
     ? { role: "EMPLOYEE", team: { supervisorId: actor.id } }
     : { role: "SUPERVISOR", team: { reviewerId: actor.id } };
   return db.adjustment.findMany({

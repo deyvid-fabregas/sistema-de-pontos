@@ -37,10 +37,10 @@ export default async function History({ searchParams }: { searchParams: Promise<
               {view.adjustments.map(item => <div key={item.id} className="rounded-lg bg-paper p-3 text-sm">
                 <p className="flex flex-wrap items-center gap-2 font-semibold">{label(item.slot)}<AdjustmentStatus status={item.status} /></p>
                 <p>{item.proposedAt ? `${shortDay(dayKey(item.proposedAt))} às ${clock(item.proposedAt)}` : "Exclusão do cálculo"} · {item.reason}</p>
-                {item.decidedAt && <p className="small">{item.decidedBy?.name} · {shortDay(dayKey(item.decidedAt))} às {clock(item.decidedAt)}</p>}
+                {item.decidedAt && <p className="small">{item.decidedBy?.name}{item.decidedByRole === "CEO" && " (CEO)"} · {shortDay(dayKey(item.decidedAt))} às {clock(item.decidedAt)}</p>}
               </div>)}
             </section>}
-            {day <= today && (user.role === "EMPLOYEE" || user.role === "SUPERVISOR") && <details className="rounded-xl border border-line p-3">
+            {day <= today && <details className="rounded-xl border border-line p-3">
               <summary className="font-semibold text-accent">Solicitar correção</summary>
               <form action={sendAdjustment} className="mt-4 grid gap-3">
                 <input type="hidden" name="day" value={day} /><input type="hidden" name="from" value={from} /><input type="hidden" name="to" value={to} />

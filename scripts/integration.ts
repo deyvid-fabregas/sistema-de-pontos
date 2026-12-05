@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Role } from "@prisma/client";
 import { administrationDirectory, createAccount } from "../lib/administration";
+import { authenticate, changePassword, digest, setActive } from "../lib/access";
 import { db } from "../lib/db";
 import { hashPassword, matchesPassword } from "../lib/password";
 import { changeShift, decideAdjustment, entryRestriction, managedTeams, recordPunch, requestAdjustment, reviewQueue } from "../lib/service";
@@ -13,6 +14,7 @@ import { activeDay, parsePlan, plannedTimes, workedMinutes } from "../lib/work";
 
 async function run() {
   const reference = randomUUID();
+  const testIp = reference;
   const ids: number[] = [];
   const teams: number[] = [];
   const password = "Senha de integração";
@@ -77,6 +79,27 @@ async function run() {
     assert.equal(await createAccount(ceo, "Conta de Teste", newEmail, password, "EMPLOYEE", team.id), "account");
     const created = await db.user.findUniqueOrThrow({ where: { email: newEmail } });
     ids.push(created.id);
+    assert.equal(created.mustChangePassword, true);
+    const first = await authenticate(newEmail, password, testIp);
+    const second = await authenticate(newEmail, password, testIp);
+    assert.ok(first && second);
+    assert.equal(await changePassword(created.id, digest(first.token), "incorreta", password + "2"), false);
+    assert.equal(await changePassword(created.id, digest(first.token), password, password + "2"), true);
+    assert.equal(await db.session.count({ where: { userId: created.id } }), 1);
+    assert.equal(await setActive(supervisor.id, created.id, false), "denied");
+    assert.equal(await setActive(ceo.id, supervisor.id, false), "team-leader");
+    assert.equal(await setActive(ceo.id, created.id, false), "account-updated");
+    assert.equal(await authenticate(newEmail, password + "2", testIp), null);
+    assert.equal(await db.session.count({ where: { userId: created.id } }), 0);
+    assert.equal(await setActive(ceo.id, created.id, true), "account-updated");
+    await Promise.all(Array.from({ length: 5 }, () => authenticate(newEmail, "incorreta", testIp)));
+    assert.equal(await authenticate(newEmail, password + "2", testIp), null);
+    assert.equal(await authenticate(employee.email, password, testIp), null);
+    assert.equal(await changeShift(supervisor, supervisor.id, today, "08:00", "17:00", ""), "denied");
+    assert.equal(await requestAdjustment(reviewer, past, "IN", "set", past, "08:00", "Ajuste sem equipe"), "request");
+    const review = (await reviewQueue(ceo)).find(row => row.userId === reviewer.id)!;
+    assert.equal(await decideAdjustment(reviewer, review.id, "APPROVED"), "denied");
+    assert.equal(await decideAdjustment(ceo, review.id, "APPROVED"), "decision");
     assert.equal(created.teamId, team.id);
     assert.equal(await matchesPassword(password, created.passwordHash), true);
     assert.equal(await createAccount(ceo, "Conta de Teste", newEmail, password, "EMPLOYEE", team.id), "email-used");
@@ -107,7 +130,7 @@ async function run() {
     assert.ok(employeeRequest);
     assert.equal(await decideAdjustment(outsider, employeeRequest.id, "APPROVED"), "denied");
     assert.equal(await decideAdjustment(reviewer, employeeRequest.id, "APPROVED"), "denied");
-    assert.equal(await decideAdjustment(ceo, employeeRequest.id, "APPROVED"), "denied");
+    assert.ok((await reviewQueue(ceo)).some(row => row.id === employeeRequest.id));
     assert.equal(await decideAdjustment(supervisor, employeeRequest.id, "APPROVED"), "decision");
     assert.equal(await decideAdjustment(supervisor, employeeRequest.id, "REJECTED"), "stale");
     assert.equal(await requestAdjustment(employee, past, "OUT", "set", past, "17:00", "Registrar a saída esquecida"), "request");
@@ -165,6 +188,8 @@ async function run() {
     console.log("Integração OK: contas, gestão e transferência de equipes, escopo do histórico, escalas, concorrência e ajustes.");
   } finally {
     await db.$transaction([
+      db.loginAttempt.deleteMany({ where: { ip: testIp } }),
+      db.loginLock.deleteMany({ where: { scope: { in: [digest("ip:" + testIp), digest("email:" + reference + "-account@test.example"), digest("email:" + reference + "-1@test.example")] } } }),
       db.adjustment.deleteMany({ where: { userId: { in: ids } } }),
       db.punch.deleteMany({ where: { userId: { in: ids } } }),
       db.shiftEdit.deleteMany({ where: { editorId: { in: ids } } }),

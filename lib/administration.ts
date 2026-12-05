@@ -7,7 +7,7 @@ export async function administrationDirectory(actor: Actor) {
   if (actor.role !== "CEO") return null;
   const [people, teams] = await Promise.all([
     db.user.findMany({
-      select: { id: true, name: true, email: true, role: true, teamId: true },
+      select: { id: true, name: true, email: true, active: true, role: true, teamId: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     }),
     db.team.findMany({
@@ -22,7 +22,7 @@ export async function createAccount(actor: Actor, name: string, email: string, p
   const supervisor = actor.role === "SUPERVISOR";
   if (actor.role !== "CEO" && (!supervisor || roleName !== "EMPLOYEE" || !teamId)) return "denied";
   if (name.length < 3 || name.length > 191 || email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    || typeof password !== "string" || password.length < 8 || password.length > 128
+    || typeof password !== "string" || password.length < 10 || password.length > 128
     || !Object.values(Role).some(role => role === roleName) || teamId === 0) return "invalid";
 
   const role = roleName as Role;
@@ -32,11 +32,11 @@ export async function createAccount(actor: Actor, name: string, email: string, p
     if (supervisor && teamId) {
       return await db.$transaction(async tx => {
         if ((await lockTeam(tx, teamId))?.supervisorId !== actor.id) return "denied";
-        await tx.user.create({ data: { name, email, passwordHash, role, teamId } });
+        await tx.user.create({ data: { name, email, passwordHash, role, teamId, mustChangePassword: true } });
         return "account";
       });
     }
-    await db.user.create({ data: { name, email, passwordHash, role, teamId } });
+    await db.user.create({ data: { name, email, passwordHash, role, teamId, mustChangePassword: true } });
     return "account";
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return "email-used";

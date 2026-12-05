@@ -10,6 +10,9 @@ export const roleName: Record<Role, string> = {
 };
 
 const notices: Record<string, string> = {
+  "account-updated": "Acesso atualizado.",
+  "team-leader": "Substitua o supervisor ou responsável por ajustes da equipe antes de desativar a conta.",
+  "last-ceo": "É necessário manter pelo menos um CEO ativo.",
   "team-created": "Equipe criada.",
   "team-name-used": "Já existe uma equipe com esse nome.",
   "team-supervisor": "Supervisor da equipe atualizado.",

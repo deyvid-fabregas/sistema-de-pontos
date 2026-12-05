@@ -35,7 +35,7 @@ export default async function TeamSchedule({ searchParams }: {
           <input type="hidden" name="team" value={team.id} />
           <label>Nome completo<input name="name" minLength={3} maxLength={191} required /></label>
           <label>E-mail<input name="email" type="email" maxLength={191} required /></label>
-          <label>Senha inicial<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label>
+          <label>Senha inicial<input name="password" type="password" autoComplete="new-password" minLength={10} maxLength={128} required /></label>
           <button className="button justify-self-start">Cadastrar funcionário</button>
         </form>
       </details>
@@ -78,7 +78,7 @@ export default async function TeamSchedule({ searchParams }: {
           const shift = shifts.find(item => item.day === day);
           return <section key={day} className={shift?.edits.length ? "card schedule-changed grid content-start gap-3" : "card grid content-start gap-3"}>
             <h2><DayLabel day={day} /></h2>{shift?.edits.length ? <span className="chip chip-pending w-fit">Escala alterada</span> : null}<PlanDetails plan={shift} />
-            <form action={saveShift} className="grid gap-3">
+            {member.id !== user.id && <form action={saveShift} className="grid gap-3">
               <input type="hidden" name="day" value={day} /><input type="hidden" name="member" value={member.id} />
               <input type="hidden" name="inicio" value={range.from} /><input type="hidden" name="fim" value={range.to} />
               <div className="grid grid-cols-2 gap-2">
@@ -87,7 +87,7 @@ export default async function TeamSchedule({ searchParams }: {
               </div>
               <label>Pausas<input name="pauses" maxLength={95} defaultValue={shift?.pauses ?? ""} placeholder="12:00-13:00" /></label>
               <button className="button">Salvar dia</button>
-            </form>
+            </form>}
           </section>;
         })}
       </div>

@@ -24,6 +24,9 @@ model User {
   id           Int      @id @default(autoincrement())
   email        String   @unique
   name         String
+  active Boolean @default(true)
+  deactivatedAt DateTime?
+  mustChangePassword Boolean @default(false)
   passwordHash String
   role         Role     @default(EMPLOYEE)
   teamId       Int?
@@ -98,9 +101,26 @@ model Adjustment {
   reason      String    @db.VarChar(500)
   status      Status    @default(PENDING)
   createdAt   DateTime  @default(now())
+  decidedByRole Role?
   decidedAt   DateTime?
   decidedById Int?
   user        User      @relation("Requester", fields: [userId], references: [id])
   decidedBy   User?     @relation("Decision", fields: [decidedById], references: [id])
   @@index([userId, day])
+}
+
+model LoginAttempt {
+  id Int @id @default(autoincrement())
+  email String
+  ip String @db.VarChar(45)
+  blocked Boolean @default(false)
+  success Boolean
+  createdAt DateTime @default(now())
+  @@index([email, success, createdAt])
+  @@index([ip, success, createdAt])
+}
+
+// Serializa tentativas simultâneas que compartilham e-mail ou endereço.
+model LoginLock {
+  scope String @id
 }
