@@ -52,3 +52,4 @@ Durante a fase 3, a remoção de batidas sintéticas consumiu números na sequê
 
 - Login e políticas de equipe distinguem IP desconhecido de IP confiável. Falhas sem endereço ficam restritas ao e-mail.
 - Provisionamento transacional de CEO por CLI com senha oculta ou variável temporária e origem explícita na auditoria.
+- Geocerca avalia distância e precisão. Comprovante, histórico e espelho exibem o resultado original da batida.

@@ -12,7 +12,7 @@ export function reportScope(actor: Actor): Prisma.UserWhereInput {
   return { id: actor.id };
 }
 
-export const reportColumns = ["Pessoa", "Data", "Período", "Previsto", "Batidas originais", "Batidas consideradas", "Ajustes aprovados", "Abono", "Atraso", "Extra", "Saldo"];
+export const reportColumns = ["Pessoa", "Data", "Período", "Previsto", "Batidas originais", "Batidas consideradas", "Ajustes aprovados", "Abono", "Atraso", "Extra", "Saldo", "Localização das batidas"];
 const marks = (events: Map<string,Date>) => slots.filter(slot => events.has(slot)).map(slot => label(slot) + " " + clock(events.get(slot)!)).join(" | ");
 
 export async function monthlyReport(actor: Actor, month: string, person: number | null, team: number | null) {
@@ -32,7 +32,8 @@ export async function monthlyReport(actor: Actor, month: string, person: number 
     rows.push([p.name, day, period?.closedAt && !period.reopenedAt ? "Fechado" : "Aberto", duration(d.expected),
       marks(new Map(d.originals.map(row => [row.slot,row.at]))), marks(d.events),
       d.adjustments.filter(row => row.status === "APPROVED").map(row => label(row.slot) + " " + (row.proposedAt ? dayKey(row.proposedAt) + " " + clock(row.proposedAt) : "excluída") + " · " + row.reason).join(" | "),
-      d.leave?.type ?? "", duration(d.late), duration(d.extra), duration(p.role === "CEO" && !d.events.size ? 0 : d.balance)]);
+      d.leave?.type ?? "", duration(d.late), duration(d.extra), duration(p.role === "CEO" && !d.events.size ? 0 : d.balance),
+      d.originals.map(row => label(row.slot) + " · " + (row.locationStatus ?? "Sem avaliação")).join(" | ")]);
   }
   return rows;
 }

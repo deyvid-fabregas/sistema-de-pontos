@@ -11,12 +11,18 @@ export function coordinates(latitude: unknown, longitude: unknown, accuracy: unk
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && precision >= 0 ? {latitude:lat, longitude:lon, accuracy:precision} : null;
 }
 
-export function locationCheck(team: { latitude:number|null; longitude:number|null; radius:number|null; allowedIps:string|null; locationMode:string } | null, point: Coordinates|null, ip?:string) {
+function accuracyLimit() {
+  const meters = Number(process.env.LOCATION_MAX_ACCURACY_METERS);
+  return Number.isFinite(meters) && meters > 0 ? meters : 150;
+}
+
+export function locationCheck(team: { latitude:number|null; longitude:number|null; radius:number|null; allowedIps:string|null; locationMode:string } | null, point: Coordinates|null, ip?:string, maxAccuracy = accuracyLimit()) {
   const issues:string[] = [];
   if (team?.allowedIps && !team.allowedIps.split(",").includes(ip ?? "")) issues.push(ip ? "IP fora da lista" : "IP indisponível");
   if (team?.latitude != null && team.longitude != null && team.radius !== null) {
     if (!point) issues.push("Localização indisponível");
     else {
+      if (point.accuracy > maxAccuracy) issues.push("Precisão baixa");
       const rad = (n:number) => n*Math.PI/180;
       const hav = Math.sin(rad(point.latitude-team.latitude)/2)**2 + Math.cos(rad(team.latitude))*Math.cos(rad(point.latitude))*Math.sin(rad(point.longitude-team.longitude)/2)**2;
       const distance = 12742000*Math.asin(Math.sqrt(Math.min(1,hav)));
@@ -38,6 +44,6 @@ export function saveLocation(actor:Actor,id:number,lat:string,lon:string,radius:
     const data = {latitude:center?.latitude ?? null,longitude:center?.longitude ?? null,radius:center ? Number(radius) : null,locationMode:mode as "REGISTRAR"|"BLOQUEAR",allowedIps:list.join(",") || null};
     await tx.team.update({where:{id},data});
     await audit(tx,actor,"Política de localização","Equipe",id,before,data);
-    return "team-updated";
+    return data.radius !== null && data.radius < accuracyLimit() ? "radius-advisory" : "team-updated";
   });
 }

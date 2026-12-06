@@ -68,3 +68,4 @@ O hook `onRequestError` em `instrumentation.ts` registra rota, método, instante
 
 - [ ] Teste logins com IP conhecido e desconhecido. Sem IP válido, somente o e-mail limita as tentativas. Um aviso JSON `proxy_ip_indisponivel` indica cabeçalho inválido com confiança habilitada.
 - [ ] Criar o primeiro CEO pelo comando administrativo e concluir o primeiro acesso.
+- [ ] Em celular físico, testar a precisão do GPS dentro e fora do raio pelo endereço HTTPS da implantação.

@@ -1,3 +1,4 @@
+import { locationCheck } from "../lib/location";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { dayKey, localInstant, validDay, weekOf } from "../lib/time";
@@ -43,4 +44,18 @@ test("vetor RFC 6238 SHA-1 e bloqueio de reuso da janela",()=>{
   assert.equal(totpAt(secret,1,8),"94287082");
   assert.equal(matchingStep(secret,"287082",null,59000),1);
   assert.equal(matchingStep(secret,"287082",1,59000),null);
+});
+
+test("precisão e distância têm avaliações independentes nos dois modos", () => {
+  for (const locationMode of ["REGISTRAR", "BLOQUEAR"]) {
+    const team = { latitude: 0, longitude: 0, radius: 100, allowedIps: null, locationMode };
+    for (const [longitude, accuracy, status] of [
+      [0, 150, "Regular"], [0, 151, "Precisão baixa"], [1, 10, "Fora da geocerca"],
+      [1, 3000, "Precisão baixa · Fora da geocerca"],
+    ] as const) {
+      assert.deepEqual(locationCheck(team, { latitude: 0, longitude, accuracy }, undefined, 150), {
+        status, blocked: status !== "Regular" && locationMode === "BLOQUEAR",
+      });
+    }
+  }
 });
