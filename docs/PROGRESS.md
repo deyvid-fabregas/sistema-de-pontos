@@ -31,6 +31,8 @@
 
 - [x] Execução em rede local para acesso pelo celular. A rota de login respondeu via IPv4 do Wi-Fi, e o Prisma consultou o MySQL local existente.
 - [x] O Next.js em desenvolvimento aceita a origem do IPv4 do Wi-Fi. Pelo IP local, o login e um arquivo JavaScript retornaram HTTP 200, e o WebSocket de desenvolvimento retornou HTTP 101.
+- [x] Execução local nesta sessão: MySQL portátil iniciado, duas migrações pendentes aplicadas e página inicial do Next.js respondeu HTTP 200 em `http://127.0.0.1:3000`. Docker Compose não está disponível neste ambiente.
+- [x] Resumo semanal, mensal e espelho: entradas consideradas após o fim do turno são identificadas como “Entrada fora do turno”, sem alterar batidas originais; CEO permanece isento de atraso pela escala. Validado com TypeScript, lint, oito testes unitários, integração MySQL e rota local HTTP 200. Os saldos semanal de −40h e mensal de −7h52 conferem com escalas e batidas existentes. Registros fora do turno permanecem preservados; eventual exclusão do cálculo deve seguir o fluxo de ajuste aprovado.
 
 O sistema exporta o espelho mensal e envia notificações por SMTP quando configurado. A integração com folha de pagamento continua fora do escopo.
 

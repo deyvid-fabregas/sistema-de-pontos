@@ -9,7 +9,7 @@ export default async function History({ searchParams }: { searchParams: Promise<
   const user = await requireUser();
   const { inicio, fim, aviso } = await searchParams;
   const { from, to, invalid } = historyRange(inicio, fim);
-  const data = await timeHistory([user.id], from, to);
+  const data = await timeHistory([user.id], from, to, new Map([[user.id, user.role]]));
   const today = dayKey();
   const days: string[] = [];
   for (let day = to; day >= from; day = addDays(day, -1)) days.push(day);

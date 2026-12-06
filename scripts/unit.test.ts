@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { dayKey, localInstant, validDay, weekOf } from "../lib/time";
 import { parsePlan, plannedTimes, workedMinutes } from "../lib/work";
 import { canReview } from "../lib/service";
-import { dailyBalance, delayMinutes } from "../lib/payroll";
+import { attendanceTiming, dailyBalance, delayMinutes } from "../lib/payroll";
 import { isClosed } from "../lib/periods";
 import { base32, matchingStep, totpAt } from "../lib/totp";
 
@@ -31,6 +31,16 @@ test("tolerância de atraso, ausência e jornada incompleta",()=>{
   assert.equal(dailyBalance(null,480,false,true),-480);
   assert.equal(dailyBalance(null,480,true,true),0);
   assert.equal(dailyBalance(500,480,true,true),20);
+});
+test("entrada fora do turno não é contabilizada como atraso e CEO não depende da escala",()=>{
+  const day="2026-12-04";
+  const plan=parsePlan("08:00","17:00","12:00-13:00")!;
+  const schedule=plannedTimes(day,plan)!;
+  const lateEntry=localInstant(day,"08:15")!;
+  const afterShift=localInstant(day,"23:46")!;
+  assert.deepEqual(attendanceTiming("EMPLOYEE",lateEntry,schedule.start,schedule.end,0),{late:15,outsideShift:false});
+  assert.deepEqual(attendanceTiming("EMPLOYEE",afterShift,schedule.start,schedule.end,0),{late:0,outsideShift:true});
+  assert.deepEqual(attendanceTiming("CEO",afterShift,schedule.start,schedule.end,0),{late:0,outsideShift:false});
 });
 test("estado do fechamento",()=>{
   const at=new Date();

@@ -24,7 +24,8 @@ export async function monthlyReport(actor: Actor, month: string, person: number 
   const next = new Date(from);
   next.setUTCMonth(next.getUTCMonth() + 1);
   const to = addDays(next.toISOString().slice(0,10), -1);
-  const history = await timeHistory(people.map(p => p.id), from, to, scope);
+  const roles = new Map(people.map(person => [person.id, person.role] as const));
+  const history = await timeHistory(people.map(p => p.id), from, to, roles, scope);
   const period = await db.periodClose.findUnique({ where: { month } });
   const rows: string[][] = [];
   for (const p of people) for (let day = from; day <= to; day = addDays(day,1)) {
@@ -32,7 +33,7 @@ export async function monthlyReport(actor: Actor, month: string, person: number 
     rows.push([p.name, day, period?.closedAt && !period.reopenedAt ? "Fechado" : "Aberto", duration(d.expected),
       marks(new Map(d.originals.map(row => [row.slot,row.at]))), marks(d.events),
       d.adjustments.filter(row => row.status === "APPROVED").map(row => label(row.slot) + " " + (row.proposedAt ? dayKey(row.proposedAt) + " " + clock(row.proposedAt) : "excluída") + " · " + row.reason).join(" | "),
-      d.leave?.type ?? "", duration(d.late), duration(d.extra), duration(p.role === "CEO" && !d.events.size ? 0 : d.balance),
+      d.leave?.type ?? "", d.outsideShift && p.role !== "CEO" ? "Entrada fora do turno" : duration(d.late), duration(d.extra), duration(p.role === "CEO" && !d.events.size ? 0 : d.balance),
       d.originals.map(row => label(row.slot) + " · " + (row.locationStatus ?? "Sem avaliação")).join(" | ")]);
   }
   return rows;

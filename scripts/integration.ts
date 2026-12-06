@@ -228,7 +228,8 @@ async function run() {
     assert.equal(await requestAdjustment(employee, past, "OUT", "set", past, "17:00", "Registrar a saída esquecida"), "request");
     const departure = (await reviewQueue(supervisor)).find(item => item.userId === employee.id && item.slot === "OUT")!;
     assert.equal(await decideAdjustment(supervisor, departure.id, "APPROVED"), "decision");
-    const result = (await timeHistory([employee.id], past, past))(employee.id, past);
+    const employeeRoles = new Map([[employee.id, employee.role]]);
+    const result = (await timeHistory([employee.id], past, past, employeeRoles))(employee.id, past);
     assert.equal(result.originals[0].at.getTime(), original.getTime());
     assert.equal(result.events.get("IN")?.getTime(), localInstant(past, "08:00")?.getTime());
     assert.equal(result.actual, 540);
@@ -266,9 +267,9 @@ async function run() {
     assert.equal(await moveTeamMember(ceo, employee.id, secondTeam.id), "team-member");
     assert.equal(await moveTeamMember(ceo, supervisor.id, secondTeam.id), "team-member");
     assert.equal(await changeShift(supervisor, employee.id, today, "00:00", "19:00", "", true), "denied");
-    const oldHistory = await timeHistory([employee.id], past, past, { team: { supervisorId: supervisor.id } });
+    const oldHistory = await timeHistory([employee.id], past, past, employeeRoles, { team: { supervisorId: supervisor.id } });
     assert.equal(oldHistory(employee.id, past).originals.length, 0);
-    const newHistory = await timeHistory([employee.id], past, past, { team: { supervisorId: outsider.id } });
+    const newHistory = await timeHistory([employee.id], past, past, employeeRoles, { team: { supervisorId: outsider.id } });
     assert.equal(newHistory(employee.id, past).originals[0].at.getTime(), original.getTime());
     assert.equal(await changeTeamSupervisor(outsider, secondTeam.id, supervisor.id), "denied");
     assert.equal(await changeTeamSupervisor(ceo, secondTeam.id, reviewer.id), "invalid");
@@ -276,7 +277,7 @@ async function run() {
     assert.equal(await changeShift(outsider, employee.id, today, "00:00", "19:00", "", true), "denied");
     assert.equal(await changeShift(supervisor, employee.id, today, "00:00", "19:00", "", true), "shift");
     assert.equal(await removeEmployee(supervisor, secondTeam.id, employee.id), "team-member");
-    assert.equal((await timeHistory([employee.id], past, past))(employee.id, past).originals[0].at.getTime(), original.getTime());
+    assert.equal((await timeHistory([employee.id], past, past, employeeRoles))(employee.id, past).originals[0].at.getTime(), original.getTime());
     assert.equal(await moveTeamMember(ceo, employee.id, team.id), "team-member");
     assert.equal(await editTeam(supervisor,team.id,"rename","Equipe nova",0),"denied");
     assert.equal(await editTeam(ceo,team.id,"delete","",0),"team-not-empty");

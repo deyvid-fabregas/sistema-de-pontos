@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import type { Role } from "@prisma/client";
 import { db } from "../../../lib/db";
 import { requireUser } from "../../../lib/auth";
 import { managedTeams } from "../../../lib/service";
@@ -21,9 +22,10 @@ export default async function TeamSchedule({ searchParams }: {
   const member = members.find(item => String(item.id) === query.pessoa) ?? members[0];
   const range = historyRange(query.inicio, query.fim);
   const scope = { team: { supervisorId: user.id }, role: { not: "CEO" as const } };
+  const roles = new Map<number, Role>(member ? [[member.id, member.role]] : []);
   const [shifts, history] = await Promise.all([
     member ? weeklyShifts(member.id, week, scope) : [],
-    timeHistory(member ? [member.id] : [], range.from, range.to, scope),
+    timeHistory(member ? [member.id] : [], range.from, range.to, roles, scope),
   ]);
   return <>
     <Heading title="Minha equipe" description="Gerencie funcionários e consulte escalas e batidas das equipes que você supervisiona." />

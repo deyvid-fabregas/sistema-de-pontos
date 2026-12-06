@@ -27,14 +27,15 @@ export default async function Administration({ searchParams }: { searchParams: P
   const team = teams.find(item => String(item.id) === query.equipe);
   const member = people.find(item => String(item.id) === query.pessoa);
   const filtered = people.filter(person => (!team || person.teamId === team.id) && (!member || person.id === member.id));
+  const roles = new Map(filtered.map(person => [person.id, person.role] as const));
   const selected = member && filtered.includes(member) ? member : undefined;
   const week = selectedWeek(query.semana);
   const holidays = await db.holiday.findMany({where:{day:{in:week}}});
   const range = historyRange(query.inicio, query.fim);
   const ids = filtered.map(person => person.id);
   const [history, summary, shifts] = await Promise.all([
-    timeHistory(ids, range.from, range.to),
-    timeHistory(ids, week[0], week[6]),
+    timeHistory(ids, range.from, range.to, roles),
+    timeHistory(ids, week[0], week[6], roles),
     selected ? weeklyShifts(selected.id, week) : [],
   ]);
   const today = dayKey();

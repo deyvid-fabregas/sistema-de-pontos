@@ -35,7 +35,8 @@ export default async function Summary({ searchParams }: { searchParams: Promise<
   }
   const teams = [...groups.values()];
   const href = (n: number) => "?" + new URLSearchParams({ ...query, pagina: String(n) });
-  const data = await timeHistory(people.map(person => person.id), week[0], week[6], scope);
+  const roles = new Map(people.map(person => [person.id, person.role] as const));
+  const data = await timeHistory(people.map(person => person.id), week[0], week[6], roles, scope);
   const today = dayKey();
   return <>
     <Heading title="Resumo semanal" description="Compare as horas previstas com as realizadas e acompanhe pendências." />

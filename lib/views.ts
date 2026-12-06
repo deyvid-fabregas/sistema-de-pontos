@@ -1,16 +1,17 @@
 import type { Prisma, Role } from "@prisma/client";
 import { db } from "./db";
 import { addDays, dayKey, duration, validDay, weekOf } from "./time";
-import { dailyBalance, delayMinutes } from "./payroll";
+import { attendanceTiming, dailyBalance } from "./payroll";
 import { nonNegativeSetting } from "./periods";
 import { effective, plannedTimes, workedMinutes } from "./work";
 
 export const selectedWeek = (value?: string) => weekOf(typeof value === "string" && validDay(value) ? value : dayKey());
 
 export function attendanceIssue(role: Role, day: string, today: string, view: {
-  events: Map<string, Date>; leave?: unknown; late?: number; extra?: number; expected: number; actual: number | null;
+  events: Map<string, Date>; leave?: unknown; late?: number; extra?: number; expected: number; actual: number | null; outsideShift?: boolean;
 }) {
   if (view.leave) return "";
+  if (role !== "CEO" && view.outsideShift) return "Entrada fora do turno";
   if (view.events.has("IN") && !view.events.has("OUT")) return "Entrada sem saída";
   if (view.events.size && view.actual === null) return "Batidas incompletas";
   if (role !== "CEO" && day < today && view.expected > 0 && !view.events.size) return "Sem batidas";
@@ -47,7 +48,7 @@ function indexByPersonAndDay<T extends { userId: number; day: string }>(items: T
   return index;
 }
 
-export async function timeHistory(userIds: number[], from: string, to: string, scope?: Prisma.UserWhereInput) {
+export async function timeHistory(userIds: number[], from: string, to: string, roles: ReadonlyMap<number, Role>, scope?: Prisma.UserWhereInput) {
   const where = { userId: { in: userIds }, user: scope, day: { gte: from, lte: to } };
   const [shifts, punches, requests, leaves] = await Promise.all([
     db.shift.findMany({ where }),
@@ -72,10 +73,13 @@ export async function timeHistory(userIds: number[], from: string, to: string, s
     const leave = leaves.find(row => row.userId === userId && row.start <= day && row.end >= day);
     const actual = leave ? expected : workedMinutes(events);
     const entered = events.get("IN");
-    const late = leave ? 0 : delayMinutes(entered, schedule?.start, nonNegativeSetting(process.env.LATE_TOLERANCE_MINUTES, 0));
+    const role = roles.get(userId);
+    if (!role) throw new Error(`Missing role for attendance history user ${userId}`);
+    const { late, outsideShift } = leave ? { late: 0, outsideShift: false }
+      : attendanceTiming(role, entered, schedule?.start, schedule?.end, nonNegativeSetting(process.env.LATE_TOLERANCE_MINUTES, 0));
     const balance = dailyBalance(actual, expected, events.size > 0, day < dayKey());
     return {
-      plan, originals, adjustments, events, expected, actual, leave, late, balance, extra: Math.max(0, balance), pending: adjustments.filter(request => request.status === "PENDING").length,
+      plan, originals, adjustments, events, expected, actual, leave, late, outsideShift, balance, extra: Math.max(0, balance), pending: adjustments.filter(request => request.status === "PENDING").length,
     };
   };
 }
