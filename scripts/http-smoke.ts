@@ -31,6 +31,13 @@ async function run() {
     }
     assert.ok(healthy,"Health check do build de produção");
     const user=await db.user.create({data:{email,name:"Pessoa de teste HTTP",passwordHash:await hashPassword(password),mustChangePassword:true}});
+    const entry=await fetch(base+"/",{redirect:"manual"});
+    if (entry.status===200) {
+      assert.match(await entry.text(),/<meta\b[^>]*http-equiv="refresh"[^>]*content="[^"]*url=\/login"/i);
+    } else {
+      assert.equal(entry.status,307);
+      assert.equal(new URL(entry.headers.get("location")!,base).href,base+"/login");
+    }
     const res=await fetch(base+"/login");
     assert.equal(res.status,200);
     assert.equal(res.headers.get("x-frame-options"),"DENY");
@@ -40,11 +47,28 @@ async function run() {
     const action=html.match(/name="(\$ACTION_ID_[a-f0-9]+)"/i)?.[1];
     assert.ok(action,"Identificador do formulário de login");
     const form=new FormData();form.set(action,"");form.set("email",email);form.set("password",password);
-    const login=await fetch(base+"/login",{method:"POST",headers:{Origin:base},body:form,redirect:"manual"});
-    assert.equal(login.status,303);
-    const cookie=login.headers.getSetCookie().find(c=>/^ponto_session=[^;]/.test(c))?.split(";")[0];
-    assert.ok(cookie,"Cookie da sessão");
-    const options={headers:{Cookie:cookie},redirect:"manual" as const};
+    async function loginToToday() {
+      const login=await fetch(base+"/login",{method:"POST",headers:{Origin:base},body:form,redirect:"manual"});
+      assert.equal(login.status,303);
+      assert.equal(new URL(login.headers.get("location")!,base).href,base+"/");
+      const cookie=login.headers.getSetCookie().find(c=>/^ponto_session=[^;]/.test(c))?.split(";")[0];
+      assert.ok(cookie,"Cookie da sessão");
+      return {headers:{Cookie:cookie},redirect:"manual" as const};
+    }
+    async function loadToday(options: Awaited<ReturnType<typeof loginToToday>>) {
+      const today=await fetch(base+"/",options);
+      assert.equal(today.status,200);
+      const page=await today.text();
+      assert.match(page,/<h1>Hoje<\/h1>/);
+      for (const menu of ["Menu principal","Atalhos"]) {
+        const firstLink=page.split(`aria-label="${menu}"`)[1]?.match(/<a\b[^>]*>/)?.[0] ?? "";
+        assert.match(firstLink,/href="\/"/);
+        assert.match(firstLink,/aria-current="page"/);
+      }
+      return page;
+    }
+    const options=await loginToToday();
+    assert.match(await loadToday(options),/Troque sua senha inicial/);
     const firstAccess=await (await fetch(base+"/conta",options)).text();
     assert.match(firstAccess,/<h1>Defina sua nova senha<\/h1>/);
     assert.doesNotMatch(firstAccess,/<h2[^>]*>[^<]*Privacidade e dados/);
@@ -61,8 +85,19 @@ async function run() {
     assert.equal(errorUrl.searchParams.get("resultado"),"confirm");
     assert.match(await (await fetch(errorUrl,options)).text(),/role="alert"[^>]*>A confirmação é diferente da nova senha/);
     const restricted=await fetch(base+"/conta/dados",options);
-    assert.equal(new URL(restricted.headers.get("location")!,base).pathname,"/conta");
+    assert.equal(new URL(restricted.headers.get("location")!,base).pathname,"/");
+    await db.user.update({where:{id:user.id},data:{mustChangePassword:false}});
+    assert.match(await loadToday(options),/Aceite a política de privacidade/);
     await db.user.update({where:{id:user.id},data:{mustChangePassword:false,privacyVersion,privacyAcceptedAt:new Date()}});
+    for (const role of ["EMPLOYEE","SUPERVISOR","REVIEWER","CEO"] as const) {
+      await db.user.update({where:{id:user.id},data:{role}});
+      const session=await loginToToday();
+      assert.match(await loadToday(session),/Batidas do turno/);
+      const account=await fetch(base+"/conta",session);
+      assert.equal(account.status,200);
+      assert.match(await account.text(),/<h1>Minha conta<\/h1>/);
+      assert.match(await loadToday(session),/Batidas do turno/);
+    }
     const exported=await fetch(base+"/conta/dados",options);
     const normal=await (await fetch(base+"/conta",options)).text();
     for (const title of ["Senha","Autenticação em dois fatores","Privacidade e dados"]) {
@@ -77,7 +112,7 @@ async function run() {
     const manifest=await (await fetch(base+"/manifest.webmanifest")).json();
     for(const icon of manifest.icons)assert.equal((await fetch(base+icon.src)).status,200);
     assert.equal((await fetch(base+"/offline.html")).status,200);
-    console.log("HTTP OK: saúde, CSP, login, acesso obrigatório à conta, exportação pessoal, anexos e manifest.");
+    console.log("HTTP OK: saúde, CSP, login e Hoje nos quatro perfis, menus, pendências, conta, exportação pessoal, anexos e manifest.");
   } finally {
     server.kill();
     await db.user.deleteMany({where:{email}});

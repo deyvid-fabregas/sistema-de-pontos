@@ -7,7 +7,7 @@ import { roleName } from "../ui";
 import { Navigation, type Destination } from "./navigation";
 
 export default async function Workspace({ children }: { children: React.ReactNode }) {
-  const user = await requireUser();
+  const user = await requireUser(true);
   const links: Destination[] = ["/", "/escala", "/historico"];
   if (user.role === "SUPERVISOR") links.push("/equipe", "/resumo");
   if (user.role === "REVIEWER") links.push("/resumo");

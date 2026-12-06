@@ -32,10 +32,16 @@ export async function currentUser() {
   return session?.user.active && session.expiresAt > new Date() ? session.user : null;
 }
 
-export async function requireUser(allowPasswordChange = false) {
+export function accountRequirement(user: NonNullable<Awaited<ReturnType<typeof currentUser>>>) {
+  if (user.mustChangePassword) return "Troque sua senha inicial";
+  if (user.privacyVersion !== privacyVersion) return "Aceite a política de privacidade";
+  if (requiresTotp(user.role) && !user.totpEnabled) return "Ative a autenticação em dois fatores";
+}
+
+export async function requireUser(allowPendingAccount = false) {
   const user = await currentUser();
   if (!user) redirect("/login");
-  if (!allowPasswordChange && (user.mustChangePassword || user.privacyVersion !== privacyVersion || requiresTotp(user.role) && !user.totpEnabled)) redirect("/conta");
+  if (!allowPendingAccount && accountRequirement(user)) redirect("/");
   return { ...user, ip: await clientIp() };
 }
 

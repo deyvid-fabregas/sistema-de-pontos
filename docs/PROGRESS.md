@@ -68,3 +68,5 @@ Durante a fase 3, a remoção de batidas sintéticas consumiu números na sequê
 - Origens locais configuráveis por ambiente, metadados Salesforce ignorados e uso do seed restrito na documentação ao banco de demonstração.
 
 As duas migrações foram aplicadas no MySQL descartável `ponto_test`. Passaram typecheck, lint, build de produção, sete testes unitários, integração e testes HTTP. A CLI recusou execução sem senha em terminal não interativo. O checklist de implantação inclui as verificações de proxy e GPS físico.
+
+- A rota `/` abre Hoje após o login e no acesso com sessão ativa nos quatro perfis. Enquanto houver troca de senha, aceite de privacidade ou ativação de 2FA pendente, Hoje indica a próxima ação e oferece um link para Minha conta. O servidor continua bloqueando as operações protegidas. O teste HTTP no build de produção verificou o acesso deslogado, o login, o retorno à raiz, Hoje como primeiro item ativo nos menus desktop e mobile, a abertura de Minha conta e as pendências de senha e privacidade.

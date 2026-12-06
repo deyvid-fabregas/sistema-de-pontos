@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, CalendarDays, CircleCheck, Clock3, History, LockKeyhole, LogIn, LogOut, Timer } from "lucide-react";
-import { requireUser } from "../../lib/auth";
+import { accountRequirement, requireUser } from "../../lib/auth";
 import { db } from "../../lib/db";
 import { entryRestriction, todayState } from "../../lib/service";
 import { dayKey, shortDay, validClock, zone } from "../../lib/time";
@@ -13,8 +13,17 @@ import { LiveClock } from "./live-clock";
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: zone });
 
 export default async function Today({ searchParams }: { searchParams: Promise<{ aviso?: string; liberacao?: string }> }) {
-  const user = await requireUser();
+  const user = await requireUser(true);
   const now = new Date();
+  const requirement = accountRequirement(user);
+  if (requirement) return <>
+    <h1>Hoje</h1>
+    <section className="card grid gap-4">
+      <h2>Registrar ponto</h2>
+      <p>{requirement} em Minha conta para liberar o registro de ponto.</p>
+      <Link href="/conta" className="secondary w-fit">Minha conta</Link>
+    </section>
+  </>;
   const state = await todayState(db, user.id, now);
   const { aviso, liberacao } = await searchParams;
   const restriction = state.next === "IN" ? entryRestriction(user.role, state.day, state.plan, now) : null;

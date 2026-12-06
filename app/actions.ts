@@ -18,7 +18,7 @@ export async function signIn(data: FormData) {
   const session = await authenticate(email, password, await clientIp(), value(data,"code").slice(0,64));
   if (!session) redirect("/login?erro=1");
   await setSessionCookie(session.token, session.expiresAt);
-  redirect(session.mustChangePassword ? "/conta" : "/");
+  redirect("/");
 }
 
 export async function signOut() {
