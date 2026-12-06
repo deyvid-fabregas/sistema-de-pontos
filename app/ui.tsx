@@ -14,6 +14,7 @@ const notices: Record<string, string> = {
   "team-leader": "Substitua o supervisor ou responsável por ajustes da equipe antes de desativar a conta.",
   "last-ceo": "É necessário manter pelo menos um CEO ativo.",
   "team-not-empty": "Remova os vínculos antes de excluir a equipe.",
+  "trusted-ip-required": "Para salvar IPs permitidos, habilite a origem confiável do IP no proxy e na aplicação.",
   "team-updated": "Equipe atualizada.",
   "location-blocked": "A localização ou o IP está fora da política da equipe. Confira a permissão do navegador e a rede utilizada.",
   template: "Modelo salvo.",

@@ -1,9 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
-import { isIP } from "node:net";
-import { logout, requireUser, setSessionCookie } from "../lib/auth";
+import { clientIp, logout, requireUser, setSessionCookie } from "../lib/auth";
 import { authenticate } from "../lib/access";
 import { coordinates } from "../lib/location";
 import { withAttachment } from "../lib/attachments";
@@ -17,8 +15,7 @@ export async function signIn(data: FormData) {
   const email = value(data, "email").toLowerCase();
   const password = data.get("password");
   if (typeof password !== "string" || password.length > 128 || email.length > 191) redirect("/login?erro=1");
-  const address = process.env.TRUST_PROXY_IP === "true" ? (await headers()).get("x-real-ip") : null;
-  const session = await authenticate(email, password, address && isIP(address) ? address : "local", value(data,"code").slice(0,64));
+  const session = await authenticate(email, password, await clientIp(), value(data,"code").slice(0,64));
   if (!session) redirect("/login?erro=1");
   await setSessionCookie(session.token, session.expiresAt);
   redirect(session.mustChangePassword ? "/conta" : "/");

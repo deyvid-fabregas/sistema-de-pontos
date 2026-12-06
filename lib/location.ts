@@ -13,7 +13,7 @@ export function coordinates(latitude: unknown, longitude: unknown, accuracy: unk
 
 export function locationCheck(team: { latitude:number|null; longitude:number|null; radius:number|null; allowedIps:string|null; locationMode:string } | null, point: Coordinates|null, ip?:string) {
   const issues:string[] = [];
-  if (team?.allowedIps && !team.allowedIps.split(",").includes(ip ?? "")) issues.push("IP fora da lista");
+  if (team?.allowedIps && !team.allowedIps.split(",").includes(ip ?? "")) issues.push(ip ? "IP fora da lista" : "IP indisponível");
   if (team?.latitude != null && team.longitude != null && team.radius !== null) {
     if (!point) issues.push("Localização indisponível");
     else {
@@ -30,6 +30,7 @@ export function saveLocation(actor:Actor,id:number,lat:string,lon:string,radius:
   if (actor.role !== "CEO") return Promise.resolve("denied");
   const center = coordinates(lat,lon,0);
   const list = ips.split(/[\s,;]+/).filter(Boolean);
+  if (list.length && process.env.TRUST_PROXY_IP !== "true") return Promise.resolve("trusted-ip-required");
   if ((lat || lon || radius) && (!center || !Number.isSafeInteger(Number(radius)) || Number(radius)<=0 || Number(radius)>20040000) || list.some(ip=>!isIP(ip)) || !["REGISTRAR","BLOQUEAR"].includes(mode)) return Promise.resolve("invalid");
   return db.$transaction(async tx=>{
     if (!await lockTeam(tx,id)) return "invalid";

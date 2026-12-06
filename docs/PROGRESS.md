@@ -29,6 +29,9 @@
 
 - [x] Resumo semanal e Painel CEO sinalizam jornadas encerradas com duração abaixo da prevista e exibem o tempo faltante. A verificação de regressão cobre 3 minutos realizados de 8 horas previstas.
 
+- [x] Execução em rede local para acesso pelo celular. A rota de login respondeu via IPv4 do Wi-Fi, e o Prisma consultou o MySQL local existente.
+- [x] O Next.js em desenvolvimento aceita a origem do IPv4 do Wi-Fi. Pelo IP local, o login e um arquivo JavaScript retornaram HTTP 200, e o WebSocket de desenvolvimento retornou HTTP 101.
+
 O sistema exporta o espelho mensal e envia notificações por SMTP quando configurado. A integração com folha de pagamento continua fora do escopo.
 
 ## Evolução por fases
@@ -46,3 +49,5 @@ Fase 5 validada com typecheck, integração MySQL, lint e build. Indicadores, fi
 Fase 6 validada com typecheck, lint, build, seis testes unitários, integração MySQL e testes HTTP. Inclui 2FA, códigos de recuperação, privacidade, anonimização cadastral por retenção, CI, implantação e backup. O Sentry 11.23.0 é uma dependência opcional para captura no servidor quando há SENTRY_DSN. Um coletor local recebeu o evento de teste. As chaves estrangeiras da migração final ficaram alinhadas ao schema, sem divergência no Prisma. Um dump foi restaurado em outro banco descartável. Docker, GitHub Actions hospedado, SMTP externo, Sentry hospedado e instalação em celular físico ficaram sem ensaio de ponta a ponta.
 
 Durante a fase 3, a remoção de batidas sintéticas consumiu números na sequência da demonstração local. A suíte agora exige banco descartável com nome terminado em _test. O teste local usa conta restrita a essa base e configuração ignorada pelo Git.
+
+- Login e políticas de equipe distinguem IP desconhecido de IP confiável. Falhas sem endereço ficam restritas ao e-mail.

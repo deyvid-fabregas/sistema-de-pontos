@@ -6,10 +6,12 @@ import { hashPassword, matchesPassword } from "./password";
 
 export const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export function authenticate(email: string, password: string, ip: string, code = "") {
+export function authenticate(email: string, password: string, ip?: string, code = "") {
   email = email.trim().toLowerCase();
   return db.$transaction(async tx => {
-    for (const scope of [digest("email:" + email), digest("ip:" + ip)].sort()) {
+    const locks = [digest("email:" + email)];
+    if (ip) locks.push(digest("ip:" + ip));
+    for (const scope of locks.sort()) {
       await tx.$executeRaw`INSERT INTO LoginLock (scope) VALUES (${scope}) ON DUPLICATE KEY UPDATE scope=VALUES(scope)`;
     }
     // A desativação e a troca de senha adquirem este mesmo lock.
@@ -19,7 +21,7 @@ export function authenticate(email: string, password: string, ip: string, code =
     const now = new Date();
     const failed = { success: false, blocked: false, createdAt: { gte: new Date(+now - 90 * 60000) } };
     let blocked = false;
-    for (const scope of [{ email }, { ip }]) {
+    for (const scope of (ip ? [{ email }, { ip }] : [{ email }])) {
       const failures = await tx.loginAttempt.findMany({ where: { ...scope, ...failed }, orderBy: { createdAt: "desc" }, take: 10, select: { createdAt: true } });
       const last = failures[0]?.createdAt;
       if (!last) continue;

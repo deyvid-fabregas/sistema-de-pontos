@@ -8,7 +8,7 @@ import { beginEnrollment, finishEnrollment, openSecret, totpAt } from "../lib/to
 import { reminders } from "../lib/reminders";
 import { editTeam, editAccount } from "../lib/management";
 import { previewImport, confirmImport } from "../lib/import-employees";
-import { locationCheck, coordinates } from "../lib/location";
+import { locationCheck, coordinates, saveLocation } from "../lib/location";
 import { saveTemplate, applySchedule } from "../lib/bulk";
 import { monthlyReport, csv } from "../lib/reports";
 import { setPeriod } from "../lib/periods";
@@ -24,7 +24,7 @@ import { activeDay, parsePlan, plannedTimes, workedMinutes } from "../lib/work";
 
 async function run() {
   const reference = randomUUID();
-  const testIp = reference;
+  const testIp = "2001:db8:" + reference.replaceAll("-", "").slice(0,24).match(/.{4}/g)!.join(":");
   const ids: number[] = [];
   const teams: number[] = [];
   const password = "Senha de integração";
@@ -53,6 +53,28 @@ async function run() {
     teams.push(team.id);
     await db.user.updateMany({ where: { id: { in: [employee.id, supervisor.id] } }, data: { teamId: team.id } });
 
+    const locked = await create("EMPLOYEE", 95);
+    for (let i = 0; i < 10; i++) assert.equal(await authenticate(locked.email, "inválida"), null);
+    assert.equal(await authenticate(locked.email, password), null);
+    assert.ok(await authenticate(employee.email, password));
+    assert.equal(await db.loginAttempt.count({ where: { email: locked.email, ip: null } }), 11);
+    assert.equal(await db.loginEvent.count({ where: { email: locked.email, ip: null } }), 11);
+    const previousTrust = process.env.TRUST_PROXY_IP;
+    try {
+      process.env.TRUST_PROXY_IP = "false";
+      assert.equal(await saveLocation(ceo,team.id,"","","","REGISTRAR",testIp),"trusted-ip-required");
+    } finally {
+      if (previousTrust === undefined) delete process.env.TRUST_PROXY_IP;
+      else process.env.TRUST_PROXY_IP = previousTrust;
+    }
+    const punchUser = await create("CEO", 96);
+    await db.user.update({ where: { id: punchUser.id }, data: { teamId: team.id } });
+    await db.team.update({ where: { id: team.id }, data: { allowedIps: testIp, locationMode: "BLOQUEAR" } });
+    assert.equal(await recordPunch(punchUser.id,dayKey(),"IN"), "location-blocked");
+    await db.team.update({ where: { id: team.id }, data: { locationMode: "REGISTRAR" } });
+    assert.equal(await recordPunch(punchUser.id,dayKey(),"IN"), "punch");
+    assert.equal((await db.punch.findFirstOrThrow({ where: { userId: punchUser.id } })).locationStatus, "IP indisponível");
+    await db.team.update({ where: { id: team.id }, data: { allowedIps: null } });
     const today = dayKey();
     const past = addDays(today, -2);
     assert.deepEqual(entryRestriction("EMPLOYEE", today, overnight, localInstant(addDays(today, 1), "06:01")!), { code: "late" });
@@ -307,7 +329,8 @@ async function run() {
     await db.$transaction([
       db.shiftTemplate.deleteMany({where:{creatorId:{in:ids}}}),
       db.leave.deleteMany({ where: { userId: { in: ids } } }),
-      db.loginAttempt.deleteMany({ where: { ip: testIp } }),
+      db.loginAttempt.deleteMany({ where: { email: { startsWith: reference } } }),
+      db.loginEvent.deleteMany({ where: { email: { startsWith: reference } } }),
       db.loginLock.deleteMany({ where: { scope: { in: [digest("ip:" + testIp), digest("email:" + reference + "-account@test.example"), digest("email:" + reference + "-1@test.example")] } } }),
       db.adjustment.deleteMany({ where: { userId: { in: ids } } }),
       db.punch.deleteMany({ where: { userId: { in: ids } } }),

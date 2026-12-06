@@ -51,3 +51,5 @@ O hook `onRequestError` em `instrumentation.ts` registra rota, método, instante
 - [ ] Ensaiar restauração, migrações, fechamento e reabertura, SMTP, cron e alertas de falha.
 - [ ] Testar a instalação da PWA e a permissão de localização em celular físico.
 - [ ] Executar os testes em banco descartável; a suíte cria e exclui registros próprios.
+
+- [ ] Teste logins com IP conhecido e desconhecido. Sem IP válido, somente o e-mail limita as tentativas. Um aviso JSON `proxy_ip_indisponivel` indica cabeçalho inválido com confiança habilitada.

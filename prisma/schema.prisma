@@ -144,7 +144,7 @@ model Adjustment {
 model LoginAttempt {
   id Int @id @default(autoincrement())
   email String
-  ip String @db.VarChar(45)
+  ip String? @db.VarChar(45)
   blocked Boolean @default(false)
   success Boolean
   createdAt DateTime @default(now())
@@ -224,7 +224,7 @@ model LoginEvent {
   id Int @id @default(autoincrement())
   email String
   success Boolean
-  ip String
+  ip String?
   at DateTime @default(now())
   @@index([email, at])
 }

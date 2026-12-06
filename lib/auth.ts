@@ -9,6 +9,19 @@ import { db } from "./db";
 const cookieName = "ponto_session";
 
 
+const proxyState = globalThis as typeof globalThis & { lastInvalidProxyWarning?: number };
+
+export async function clientIp(): Promise<string | undefined> {
+  if (process.env.TRUST_PROXY_IP !== "true") return;
+  const address = (await headers()).get("x-real-ip");
+  if (address && isIP(address)) return address;
+  const now = Date.now();
+  if (now - (proxyState.lastInvalidProxyWarning ?? -Infinity) >= 600_000) {
+    proxyState.lastInvalidProxyWarning = now;
+    console.warn(JSON.stringify({ evento: "proxy_ip_indisponivel" }));
+  }
+}
+
 export async function currentUser() {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token) return null;
@@ -23,8 +36,7 @@ export async function requireUser(allowPasswordChange = false) {
   const user = await currentUser();
   if (!user) redirect("/login");
   if (!allowPasswordChange && (user.mustChangePassword || user.privacyVersion !== privacyVersion || requiresTotp(user.role) && !user.totpEnabled)) redirect("/conta");
-  const address = process.env.TRUST_PROXY_IP === "true" ? (await headers()).get("x-real-ip") : null;
-  return { ...user, ip: address && isIP(address) ? address : undefined };
+  return { ...user, ip: await clientIp() };
 }
 
 export async function logout() {
