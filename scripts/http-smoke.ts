@@ -45,10 +45,29 @@ async function run() {
     const cookie=login.headers.getSetCookie().find(c=>/^ponto_session=[^;]/.test(c))?.split(";")[0];
     assert.ok(cookie,"Cookie da sessão");
     const options={headers:{Cookie:cookie},redirect:"manual" as const};
+    const firstAccess=await (await fetch(base+"/conta",options)).text();
+    assert.match(firstAccess,/<h1>Defina sua nova senha<\/h1>/);
+    assert.doesNotMatch(firstAccess,/<h2[^>]*>[^<]*Privacidade e dados/);
+    const passwordAction=firstAccess.match(/name="(\$ACTION_ID_[a-f0-9]+)"/i)?.[1];
+    assert.ok(passwordAction);
+    const mismatch=new FormData();
+    mismatch.set(passwordAction,"");
+    mismatch.set("current",password);
+    mismatch.set("next",password+"1");
+    mismatch.set("confirm",password+"2");
+    const invalid=await fetch(base+"/conta",{method:"POST",headers:{...options.headers,Origin:base},body:mismatch,redirect:"manual"});
+    assert.equal(invalid.status,303);
+    const errorUrl=new URL(invalid.headers.get("location")!,base);
+    assert.equal(errorUrl.searchParams.get("resultado"),"confirm");
+    assert.match(await (await fetch(errorUrl,options)).text(),/role="alert"[^>]*>A confirmação é diferente da nova senha/);
     const restricted=await fetch(base+"/conta/dados",options);
     assert.equal(new URL(restricted.headers.get("location")!,base).pathname,"/conta");
     await db.user.update({where:{id:user.id},data:{mustChangePassword:false,privacyVersion,privacyAcceptedAt:new Date()}});
     const exported=await fetch(base+"/conta/dados",options);
+    const normal=await (await fetch(base+"/conta",options)).text();
+    for (const title of ["Senha","Autenticação em dois fatores","Privacidade e dados"]) {
+      assert.ok(normal.includes(title+"</h2>"),title);
+    }
     assert.equal(exported.status,200);
     const data=await exported.json();
     assert.equal(data.email,email);

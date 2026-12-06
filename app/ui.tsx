@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, CalendarDays, CircleAlert, CircleCheck, Clock3, Inbox } from "lucide-react";
 import type { Role } from "@prisma/client";
+import type { LucideIcon } from "lucide-react";
 import type { Plan } from "../lib/work";
 import { breaks, label, slots } from "../lib/work";
 import { addDays, clock, dayKey, shortDay, weekday } from "../lib/time";
@@ -85,6 +86,18 @@ export function AdjustmentStatus({ status }: { status: keyof typeof adjustmentSt
 
 export function Heading({ title, description }: { title: string; description: string }) {
   return <header className="grid gap-2"><h1>{title}</h1><p className="text-muted">{description}</p></header>;
+}
+
+export function Section({ title, icon: Icon, description, children }: {
+  title: string; icon: LucideIcon; description: string; children: React.ReactNode;
+}) {
+  return <section className="card grid gap-5">
+    <header className="grid gap-1">
+      <h2 className="flex items-center gap-2"><Icon size={20} aria-hidden className="shrink-0 text-accent" />{title}</h2>
+      <p className="small">{description}</p>
+    </header>
+    {children}
+  </section>;
 }
 
 export function PlanDetails({ plan }: { plan?: Plan | null }) {

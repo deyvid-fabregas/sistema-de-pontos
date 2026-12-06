@@ -1,5 +1,13 @@
 # Progresso
 
+## Minha conta e controles de seleção
+
+Minha conta ganhou seções de senha, autenticação em dois fatores e privacidade, com formulário focado no primeiro acesso. A confirmação da senha é verificada no navegador e na Server Action. As telas de conta, CEO, equipe e gestão passaram a usar rótulos clicáveis de pelo menos 44 px para os checkboxes.
+
+Passaram typecheck, lint, build, oito testes unitários, integração no MySQL descartável e testes HTTP com confirmação divergente. O Chrome headless renderizou os dois fluxos em 360, 768 e 1280 px, nos temas claro e escuro. Os controles nas quatro telas mediram 20 × 20 px e ficaram centralizados nos rótulos.
+
+## Histórico
+
 - [x] Documentação de controle em docs/ e instruções de leitura prévia para Codex, GitHub Copilot, Claude Code e Cursor.
 - [x] MySQL 8.4 LTS no Compose, schema Prisma, migração versionada e seed fictício.
 - [x] Login por e-mail e senha, sessões e autorização por equipe no servidor.

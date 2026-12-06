@@ -19,6 +19,9 @@ O componente `Brand` reúne o ícone HardHat, AÉCIO CONSTRUTORA e a assinatura 
 
 ## Componentes
 
+- Em Minha conta, use `Section` para reunir título, ícone de 20 px, descrição e controles relacionados. Mantenha uma coluna de até 672 px e apresente o estado com texto dentro de `.chip`.
+- O `PasswordForm` reúne os três `PasswordField`, a ajuda de tamanho, o aviso de resultado e o botão de envio. Cada campo tem rótulo visível e um controle de visibilidade independente.
+
 - Use `.check-row` no rótulo que envolve um checkbox ou radio. Toda a linha é clicável, com altura mínima de 44 px e controle nativo de 20 px alinhado ao texto.
 
 - Use `.card` em superfícies de conteúdo e `.schedule-changed` em dias com revisões. Identifique a mudança com “Escala alterada”.
