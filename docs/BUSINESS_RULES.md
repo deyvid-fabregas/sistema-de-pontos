@@ -9,7 +9,7 @@
 - Remover ou transferir um integrante mantém a conta, as escalas, as batidas e os pedidos de ajuste. A autorização de supervisão e o encaminhamento dos pedidos pendentes seguem o vínculo atual. O CEO pode decidir qualquer pedido de outra pessoa. Pedidos sem equipe e pedidos do responsável por ajustes seguem para o CEO.
 - O supervisor decide solicitações de integrantes de suas equipes. Solicitações do próprio supervisor são decididas pelo responsável daquela equipe. Autoaprovação e autorrecusa são bloqueadas no servidor.
 - Ajustes podem incluir, corrigir ou excluir uma batida do cálculo. Toda decisão mantém a versão da correção, o motivo, o horário proposto, o decisor e a batida original.
-- Exportação de relatórios, envio de e-mails e integração com folha de pagamento ficam fora da v1.
+- A integração com sistemas externos de folha de pagamento continua fora do escopo.
 
 ## Acesso e segregação
 
@@ -32,3 +32,7 @@ O NSR é global e atribuído dentro da transação de registro. As batidas anter
 A importação cria exclusivamente funcionários. O sistema valida novamente as linhas e bloqueia as equipes ao confirmar. As senhas temporárias são exibidas no download da confirmação. A aplicação em lote é atômica, preserva os dias sem escala na origem e pula feriados por padrão. A geocerca usa a distância até o centro e armazena a precisão declarada separadamente. A localização enviada pelo navegador pode ser falsificada. Em BLOQUEAR, localização ausente para uma equipe com geocerca ou IP fora da lista impede a batida.
 
 Lembretes são gerados nos dez minutos anteriores ao turno. O job detecta saída pendente após o horário previsto e verifica os dois dias anteriores. Afastamentos aprovados dispensam lembrete. O SMTP é opcional. Após falha entre a entrega SMTP e a confirmação no banco, o servidor pode receber novamente uma mensagem com o mesmo Message-ID. Os indicadores agrupam pelos vínculos atuais e excluem dias abonados da base de absenteísmo.
+
+A configuração de 2FA expira em dez minutos e exige a senha atual. O login aceita um código TOTP de 6 dígitos por janela de 30 segundos, com margem de uma janela e rejeição de reuso, ou um código de recuperação de uso único. Com `REQUIRE_2FA_ROLES` configurado, a pessoa só acessa as áreas operacionais após ativar o segundo fator. A versão da política precisa ser aceita para liberar acesso. O prazo legal de retenção deve ser definido com o jurídico antes de configurar `RETENTION_DAYS`. A anonimização cadastral mantém registros originais e auditoria, que ainda podem conter dados pessoais sujeitos a retenção própria.
+
+O resumo do revisor mostra os supervisores designados como líderes das equipes sob sua revisão, inclusive quando o vínculo pessoal do supervisor é com outra equipe. A fila de ajustes continua seguindo o vínculo do solicitante.

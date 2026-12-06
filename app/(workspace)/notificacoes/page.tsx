@@ -6,7 +6,9 @@ import { dayKey, clock } from "../../../lib/time";
 async function read(form:FormData) {
   "use server";
   const user=await requireUser();
-  await db.notification.updateMany({where:{userId:user.id,id:Number(form.get("id")),readAt:null},data:{readAt:new Date()}});
+  const id=Number(form.get("id"));
+  if (!Number.isSafeInteger(id) || id<1 || id>2147483647) redirect("/notificacoes");
+  await db.notification.updateMany({where:{userId:user.id,id,readAt:null},data:{readAt:new Date()}});
   redirect("/notificacoes");
 }
 export default async function Notifications({searchParams}:{searchParams:Promise<{pagina?:string}>}) {

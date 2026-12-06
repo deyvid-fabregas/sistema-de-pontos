@@ -4,10 +4,14 @@ import { db } from "./db";
 import { validDay } from "./time";
 import type { Actor } from "./service";
 
+export function isClosed(period: { closedAt: Date | null; reopenedAt: Date | null } | null) {
+  return !!period?.closedAt && !period.reopenedAt;
+}
+
 export async function lockMonth(tx: Prisma.TransactionClient, month: string) {
   await tx.$executeRaw`INSERT INTO PeriodClose (month) VALUES (${month}) ON DUPLICATE KEY UPDATE month=VALUES(month)`;
   const period = await tx.periodClose.findUniqueOrThrow({ where: { month } });
-  return !!period.closedAt && !period.reopenedAt;
+  return isClosed(period);
 }
 
 export async function setPeriod(actor: Actor, month: string, closed: boolean) {

@@ -1,0 +1,5 @@
+import Link from "next/link";
+import { privacyVersion } from "../../lib/privacy";
+export default function Privacy() {
+  return <main className="mx-auto grid max-w-2xl gap-4 p-6"><h1>Política de privacidade</h1><p>Versão {privacyVersion}</p><section className="card grid gap-3"><h2>Dados da jornada</h2><p>O sistema registra identificação profissional, escala, batidas, ajustes, afastamentos e anexos para administrar jornadas. A localização compartilhada, a precisão e o endereço IP podem integrar o registro da batida.</p><h2>Acesso e conservação</h2><p>O acesso depende do papel e da equipe. O empregador conserva registros de ponto, comprovantes e auditoria pelos prazos aplicáveis. A desativação encerra as sessões da conta.</p><h2>Direitos e contato</h2><p>Em Minha conta, baixe seus dados pessoais. Para correções ou informações sobre retenção, procure o responsável pelo tratamento de dados no RH do empregador.</p></section><Link className="secondary" href="/conta">Minha conta</Link></main>;
+}

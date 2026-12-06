@@ -60,7 +60,7 @@ npm run test:integration
 
 O teste de integração usa o MySQL configurado no `.env`, cria registros próprios e os remove ao terminar. Execute em um banco de teste descartável já migrado. A remoção de batidas de teste consome números da sequência NSR. Consulte [PROGRESS.md](PROGRESS.md) para ver os resultados da implementação.
 
-Exportação de relatórios, envio de e-mails e integração com folha de pagamento ficam para versões futuras.
+O sistema exporta o espelho mensal e envia notificações por SMTP quando configurado. A integração com folha de pagamento continua fora do escopo.
 
 ## Documentação do projeto
 
@@ -86,3 +86,7 @@ Configure `COMPANY_NAME` e `COMPANY_CNPJ` antes de registrar batidas. Use **Hoje
 Em **Gestão de pessoal**, o CEO edita contas, equipes, feriados e políticas de localização. Supervisores e CEO podem importar CSV com cabeçalho `nome;e-mail;equipe`, administrar seus modelos e aplicar escalas por período. Para copiar uma semana, informe uma semana de origem e um destino de segunda a domingo. No celular, o navegador precisa de contexto seguro para compartilhar localização.
 
 Rode `npm run jobs:reminders` a cada cinco minutos. Para enviar e-mail, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`. O sino mostra notificações dentro do sistema. A aparência acompanha o modo escuro do dispositivo. A aplicação instalada informa quando está offline e exige conexão para registrar o ponto.
+
+No primeiro acesso, registre a ciência da política em **Minha conta**. A mesma página permite configurar o autenticador e exportar seus dados. Rode `npm run test:unit` para os testes de domínio. Consulte [Deploy e operação](DEPLOY.md) para configuração de produção, cron e restauração.
+
+Configure `TEST_DATABASE_URL` em `.env.test.local` para os testes de integração e HTTP. Use uma base descartável com nome terminado em `_test` e aplique as migrações nela antes dos testes. Em CI, `DATABASE_URL` já aponta para `ponto_test`. A separação impede que o descarte de batidas sintéticas consuma NSRs na base da aplicação. Depois do build, `npm run test:http` verifica o fluxo HTTP com uma conta temporária.

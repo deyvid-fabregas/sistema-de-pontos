@@ -1,0 +1,3 @@
+ALTER TABLE User ADD totpEnabled BOOLEAN NOT NULL DEFAULT FALSE, ADD totpSecret TEXT, ADD lastTotpStep INTEGER, ADD privacyVersion VARCHAR(191), ADD privacyAcceptedAt DATETIME(3), ADD anonymizedAt DATETIME(3);
+ALTER TABLE Session ADD pendingSecret TEXT, ADD pendingUntil DATETIME(3);
+CREATE TABLE RecoveryCode(digest CHAR(64) PRIMARY KEY,userId INTEGER NOT NULL,INDEX RecoveryCode_userId_idx(userId),FOREIGN KEY(userId) REFERENCES User(id) ON DELETE CASCADE ON UPDATE CASCADE) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

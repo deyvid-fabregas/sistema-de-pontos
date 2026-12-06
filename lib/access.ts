@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
+import { matchingStep, openSecret, recoveryDigest } from "./totp";
 import { audit } from "./audit";
 import { db, withLockedUser } from "./db";
 import { hashPassword, matchesPassword } from "./password";
 
 export const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 
-export function authenticate(email: string, password: string, ip: string) {
+export function authenticate(email: string, password: string, ip: string, code = "") {
   email = email.trim().toLowerCase();
   return db.$transaction(async tx => {
     for (const scope of [digest("email:" + email), digest("ip:" + ip)].sort()) {
@@ -27,7 +28,12 @@ export function authenticate(email: string, password: string, ip: string) {
         if (first && +last - +first <= windowMinutes * 60000 && +now - +last < lockMinutes * 60000) blocked = true;
       }
     }
-    const success = valid && !!user?.active && !blocked;
+    let success = valid && !!user?.active && !blocked;
+    if (success && user?.totpEnabled) {
+      const step = user.totpSecret ? matchingStep(openSecret(user.totpSecret,user.id),code,user.lastTotpStep,+now) : null;
+      if(step !== null) await tx.user.update({where:{id:user.id},data:{lastTotpStep:step}});
+      else success = /^[0-9a-f]{24}$/i.test(code) && (await tx.recoveryCode.deleteMany({where:{userId:user.id,digest:recoveryDigest(code)}})).count===1;
+    }
     await tx.loginAttempt.create({ data: { email, ip, blocked, success, createdAt: now } });
     await tx.loginEvent.create({ data: { email, success, ip, at: now } });
     if (!success || !user) return null;
@@ -55,6 +61,7 @@ export function setActive(actorId: number, userId: number, active: boolean, ip?:
     if (!chiefs.some(user => user.id === actorId)) return "denied";
     await tx.$queryRaw`SELECT id FROM User WHERE id=${userId} FOR UPDATE`;
     const user = await tx.user.findUnique({ where: { id: userId } });
+    if (active && user?.anonymizedAt) return "denied";
     if (!user || user.active === active) return "unchanged";
     if (!active && user.role === "CEO" && chiefs.length === 1) return "last-ceo";
     if (!active && await tx.team.count({ where: { OR: [{ supervisorId: userId }, { reviewerId: userId }] } })) return "team-leader";

@@ -1,8 +1,10 @@
-import "dotenv/config";
+import "./test-database";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import type { Role } from "@prisma/client";
 import { administrationDirectory, createAccount } from "../lib/administration";
+import { anonymize } from "../lib/privacy";
+import { beginEnrollment, finishEnrollment, openSecret, totpAt } from "../lib/totp";
 import { reminders } from "../lib/reminders";
 import { editTeam, editAccount } from "../lib/management";
 import { previewImport, confirmImport } from "../lib/import-employees";
@@ -261,6 +263,45 @@ async function run() {
     await Promise.all([reminders(reminderTime),reminders(reminderTime)]);
     assert.equal(await db.notification.count({where:{userId:created.id,eventKey:"lembrete-"+today}}),1);
     assert.ok(await db.notification.count({where:{userId:employee.id,eventKey:{startsWith:"decisao-ajuste-"}}}));
+    if(await db.user.count({where:{role:"CEO",active:true}})===1) assert.equal(await setActive(ceo.id,ceo.id,false),"last-ceo");
+    const oldDay="2002-02-11", oldMonth=oldDay.slice(0,7);
+    assert.equal(await db.periodClose.count({where:{month:oldMonth}}),0,"Use banco descartável para o ensaio de fechamento.");
+    try {
+      assert.equal(await requestAdjustment(ceo,oldDay,"IN","set",oldDay,"09:00","Entrada antiga do CEO"),"request");
+      const before=await db.adjustment.create({data:{userId:reviewer.id,day:oldDay,slot:"IN",reason:"Pedido antes do fechamento",proposedAt:localInstant(oldDay,"08:00")}});
+      assert.equal(await setPeriod(ceo,oldMonth,true),"period-updated");
+      assert.equal(await requestAdjustment(ceo,oldDay,"OUT","set",oldDay,"17:00","Saída antiga do CEO"),"closed");
+      assert.equal(await decideAdjustment(ceo,before.id,"APPROVED"),"closed");
+      assert.equal(await cancelAdjustment(reviewer,before.id),"closed");
+      assert.equal(await setPeriod(ceo,oldMonth,false),"period-updated");
+      assert.equal(await decideAdjustment(ceo,before.id,"APPROVED"),"decision");
+    } finally {
+      await db.periodEvent.deleteMany({where:{month:oldMonth,actorId:ceo.id}});
+      await db.periodClose.deleteMany({where:{month:oldMonth,closedById:ceo.id}});
+    }
+    process.env.TOTP_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+    const mfaUser=await create("EMPLOYEE",90);
+    const mfaIp=reference+"-mfa";
+    const session=await authenticate(mfaUser.email,password,mfaIp);
+    assert.ok(session);
+    const sessionKey=digest(session.token);
+    assert.ok(await beginEnrollment(mfaUser.id,sessionKey,password));
+    const pending=await db.session.findUniqueOrThrow({where:{tokenHash:sessionKey}});
+    const secret=openSecret(pending.pendingSecret!,mfaUser.id);
+    const otp=totpAt(secret,Math.floor(Date.now()/30000));
+    const codes=await finishEnrollment(mfaUser.id,sessionKey,otp);
+    assert.ok(codes);
+    assert.equal(await authenticate(mfaUser.email,password,mfaIp,otp),null);
+    assert.ok(await authenticate(mfaUser.email,password,mfaIp,codes[0]));
+    assert.equal(await authenticate(mfaUser.email,password,mfaIp,codes[0]),null);
+    process.env.RETENTION_DAYS="10";
+    assert.equal(await anonymize(supervisor,mfaUser.id),"denied");
+    assert.equal(await anonymize(ceo,mfaUser.id),"retention");
+    await setActive(ceo.id,mfaUser.id,false);
+    assert.equal(await anonymize(ceo,mfaUser.id),"retention");
+    await db.user.update({where:{id:mfaUser.id},data:{deactivatedAt:new Date(Date.now()-11*86400000)}});
+    assert.equal(await anonymize(ceo,mfaUser.id),"anonymized");
+    assert.equal(await setActive(ceo.id,mfaUser.id,true),"denied");
     console.log("Integração OK: contas, gestão e transferência de equipes, escopo do histórico, escalas, concorrência e ajustes.");
   } finally {
     await db.$transaction([

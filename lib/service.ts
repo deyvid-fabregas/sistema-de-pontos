@@ -200,6 +200,7 @@ export function cancelAdjustment(actor: Actor, id: number) {
     if (!item) return "denied";
     if (item.status !== "PENDING") return "stale";
     if (await lockMonth(tx, item.day.slice(0, 7))) return "closed";
+    if (item.proposedAt && dayKey(item.proposedAt).slice(0, 7) !== item.day.slice(0, 7) && await lockMonth(tx, dayKey(item.proposedAt).slice(0, 7))) return "closed";
     await tx.adjustment.update({ where: { id }, data: { status: "CANCELLED" } });
     return "cancelled";
   });

@@ -11,6 +11,8 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma generate && tsx prisma/seed.ts && tsx scripts/number-demo-punches.ts",
+    "test:http": "tsx scripts/http-smoke.ts",
+    "test:unit": "tsx --test scripts/unit.test.ts",
     "test:integration": "prisma generate && tsx scripts/integration.ts",
     "lint": "eslint app lib prisma scripts eslint.config.mjs --max-warnings=0"
   },
@@ -37,5 +39,8 @@
     "tailwindcss": "^4.1.0",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0"
+  },
+  "optionalDependencies": {
+    "@sentry/nextjs": "11.23.0"
   }
 }

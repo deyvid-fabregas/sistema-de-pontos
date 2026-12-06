@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { dayKey, localInstant, validDay, weekOf } from "../lib/time";
+import { parsePlan, plannedTimes, workedMinutes } from "../lib/work";
+import { canReview } from "../lib/service";
+import { dailyBalance, delayMinutes } from "../lib/payroll";
+import { isClosed } from "../lib/periods";
+import { base32, matchingStep, totpAt } from "../lib/totp";
+
+test("datas civis em São Paulo e virada de semana",()=>{
+  assert.equal(dayKey(new Date("2026-01-01T02:59:00Z")),"2025-12-31");
+  assert.equal(validDay("2026-02-29"),false);
+  assert.equal(weekOf("2026-01-01")[0],"2025-12-29");
+});
+test("jornada noturna desconta a pausa e jornada aberta não tem duração final",()=>{
+  const plan=parsePlan("22:00","06:00","23:45-00:15");
+  assert.equal(plannedTimes("2026-12-04",plan)?.worked,450);
+  assert.equal(workedMinutes(new Map([["IN",new Date()]])),null);
+});
+test("CEO decide pedido alheio sem equipe e não decide o próprio",()=>{
+  const ceo={id:1,role:"CEO" as const};
+  assert.equal(canReview(ceo,{id:2,role:"REVIEWER"},null),true);
+  assert.equal(canReview(ceo,ceo,null),false);
+  assert.equal(canReview({id:3,role:"SUPERVISOR"},{id:2,role:"EMPLOYEE"},{supervisorId:4,reviewerId:5}),false);
+});
+test("tolerância de atraso, ausência e jornada incompleta",()=>{
+  const start=localInstant("2026-12-04","08:00")!;
+  assert.equal(delayMinutes(new Date(+start+300000),start,5),0);
+  assert.equal(delayMinutes(new Date(+start+360000),start,5),6);
+  assert.equal(dailyBalance(null,480,false,true),-480);
+  assert.equal(dailyBalance(null,480,true,true),0);
+  assert.equal(dailyBalance(500,480,true,true),20);
+});
+test("estado do fechamento",()=>{
+  const at=new Date();
+  assert.equal(isClosed(null),false);
+  assert.equal(isClosed({closedAt:at,reopenedAt:null}),true);
+  assert.equal(isClosed({closedAt:at,reopenedAt:at}),false);
+});
+test("vetor RFC 6238 SHA-1 e bloqueio de reuso da janela",()=>{
+  const secret=Buffer.from("12345678901234567890");
+  assert.equal(base32(Buffer.from("foo")),"MZXW6");
+  assert.equal(totpAt(secret,1,8),"94287082");
+  assert.equal(matchingStep(secret,"287082",null,59000),1);
+  assert.equal(matchingStep(secret,"287082",1,59000),null);
+});

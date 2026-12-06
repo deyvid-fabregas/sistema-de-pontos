@@ -19,10 +19,11 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
     <section className="grid auto-rows-max place-items-center px-4 py-10 lg:content-center lg:p-12">
       <div className="card grid w-full max-w-md gap-6">
         <div><h1>Entrar</h1><p className="small mt-2">Use o e-mail e a senha da sua conta.</p></div>
-        {erro && <p role="alert" className="warning"><ShieldAlert size={18} aria-hidden />E-mail ou senha inválidos.</p>}
+        {erro && <p role="alert" className="warning"><ShieldAlert size={18} aria-hidden />Dados de acesso inválidos ou temporariamente bloqueados.</p>}
         <form action={signIn} className="grid gap-4">
           <label><span className="flex items-center gap-2"><Mail size={16} aria-hidden />E-mail</span><input name="email" type="email" autoComplete="username" maxLength={191} required /></label>
           <label><span className="flex items-center gap-2"><KeyRound size={16} aria-hidden />Senha</span><input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>
+          <label>Código 2FA ou de recuperação (quando ativado)<input name="code" autoComplete="one-time-code" maxLength={24}/></label>
           <SubmitButton />
         </form>
       </div>

@@ -13,7 +13,7 @@ import { addAccount, saveGlobalShift, updateActive, updatePeriod } from "./actio
 import { PointHistory } from "../../point-history";
 import { TeamManagement } from "./teams";
 
-type Filters = { pagina?: string; q?:string; pessoa?: string; equipe?: string; inicio?: string; fim?: string; semana?: string; aviso?: string };
+type Filters = { pagina?: string; q?:string; pessoa?: string; equipe?: string; inicio?: string; fim?: string; semana?: string; start?: string; end?: string; pauses?: string; aviso?: string };
 
 export default async function Administration({ searchParams }: { searchParams: Promise<Filters> }) {
   const actor = await requireUser();
@@ -87,6 +87,7 @@ export default async function Administration({ searchParams }: { searchParams: P
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {week.map(day => {
             const shift = shifts.find(item => item.day === day);
+          const confirmWarning = query.aviso?.startsWith("warnings-") && query.semana === day;
             return <article key={day} className={shift?.edits.length ? "card schedule-changed grid content-start gap-3" : "card grid content-start gap-3"}>
               <h3 className="font-bold"><DayLabel day={day} /> {holidays.find(h => h.day === day)?.name}</h3>{shift?.edits.length ? <span className="chip chip-pending w-fit">Escala alterada</span> : null}<PlanDetails plan={shift} />
               <form action={saveGlobalShift} className="grid gap-3">
@@ -94,11 +95,11 @@ export default async function Administration({ searchParams }: { searchParams: P
                 <input type="hidden" name="equipe" value={team?.id ?? ""} />
                 <input type="hidden" name="inicio" value={range.from} /><input type="hidden" name="fim" value={range.to} />
                 <div className="grid grid-cols-2 gap-2">
-                  <label>Entrada<input type="time" name="start" defaultValue={shift?.start ?? ""} /></label>
-                  <label>Saída<input type="time" name="end" defaultValue={shift?.end ?? ""} /></label>
+                  <label>Entrada<input type="time" name="start" defaultValue={confirmWarning ? query.start ?? "" : shift?.start ?? ""} /></label>
+                  <label>Saída<input type="time" name="end" defaultValue={confirmWarning ? query.end ?? "" : shift?.end ?? ""} /></label>
                 </div>
-                <label>Pausas<input name="pauses" maxLength={95} defaultValue={shift?.pauses ?? ""} /></label>
-                <label><input type="checkbox" name="confirmed" /> Salvar mesmo assim se houver aviso de intervalo, descanso ou duração</label>
+                <label>Pausas<input name="pauses" maxLength={95} defaultValue={confirmWarning ? query.pauses ?? "" : shift?.pauses ?? ""} /></label>
+                {confirmWarning && <label><input type="checkbox" name="confirmed" /> Salvar mesmo assim</label>}
               <button className="button">Salvar dia</button>
               </form>
               {shift?.edits.map(edit => <details key={edit.id} className="text-sm">

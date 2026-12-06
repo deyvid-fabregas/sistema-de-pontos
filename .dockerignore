@@ -1,0 +1,10 @@
+node_modules
+.next
+.git
+.env*
+*.tsbuildinfo
+.private-uploads
+.sf
+.codex
+.claude
+*.sql.gz

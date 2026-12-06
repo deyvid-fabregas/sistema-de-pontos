@@ -1,6 +1,7 @@
 import type { Prisma, Role } from "@prisma/client";
 import { db } from "./db";
 import { addDays, dayKey, duration, validDay, weekOf } from "./time";
+import { dailyBalance, delayMinutes } from "./payroll";
 import { nonNegativeSetting } from "./periods";
 import { effective, plannedTimes, workedMinutes } from "./work";
 
@@ -71,9 +72,8 @@ export async function timeHistory(userIds: number[], from: string, to: string, s
     const leave = leaves.find(row => row.userId === userId && row.start <= day && row.end >= day);
     const actual = leave ? expected : workedMinutes(events);
     const entered = events.get("IN");
-    const delay = entered && schedule && !leave ? Math.max(0, Math.floor((+entered - +schedule.start) / 60000)) : 0;
-    const late = delay > nonNegativeSetting(process.env.LATE_TOLERANCE_MINUTES, 0) ? delay : 0;
-    const balance = actual === null ? (!events.size && day < dayKey() ? -expected : 0) : actual - expected;
+    const late = leave ? 0 : delayMinutes(entered, schedule?.start, nonNegativeSetting(process.env.LATE_TOLERANCE_MINUTES, 0));
+    const balance = dailyBalance(actual, expected, events.size > 0, day < dayKey());
     return {
       plan, originals, adjustments, events, expected, actual, leave, late, balance, extra: Math.max(0, balance), pending: adjustments.filter(request => request.status === "PENDING").length,
     };

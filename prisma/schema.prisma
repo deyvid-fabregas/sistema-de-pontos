@@ -27,6 +27,13 @@ model User {
   name         String
   active Boolean @default(true)
   deactivatedAt DateTime?
+  totpEnabled Boolean @default(false)
+  totpSecret String? @db.Text
+  lastTotpStep Int?
+  recoveryCodes RecoveryCode[]
+  privacyVersion String?
+  privacyAcceptedAt DateTime?
+  anonymizedAt DateTime?
   mustChangePassword Boolean @default(false)
   passwordHash String
   role         Role     @default(EMPLOYEE)
@@ -62,6 +69,8 @@ model Team {
 }
 
 model Session {
+  pendingSecret String? @db.Text
+  pendingUntil DateTime?
   tokenHash String   @id
   userId    Int
   expiresAt DateTime
@@ -253,4 +262,11 @@ model Notification {
   @@unique([userId,eventKey])
   @@index([userId,readAt,id])
   @@index([emailedAt,claimedAt,id])
+}
+
+model RecoveryCode {
+  digest String @id @db.Char(64)
+  userId Int
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@index([userId])
 }

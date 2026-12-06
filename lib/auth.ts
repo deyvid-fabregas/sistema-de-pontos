@@ -1,3 +1,5 @@
+import { requiresTotp } from "./totp";
+import { privacyVersion } from "./privacy";
 import { digest } from "./access";
 import { isIP } from "node:net";
 import { cookies, headers } from "next/headers";
@@ -12,7 +14,7 @@ export async function currentUser() {
   if (!token) return null;
   const session = await db.session.findUnique({
     where: { tokenHash: digest(token) },
-    select: { expiresAt: true, user: { select: { id: true, name: true, email: true, role: true, teamId: true, mustChangePassword: true, active: true } } },
+    select: { expiresAt: true, user: { select: { id: true, name: true, email: true, role: true, teamId: true, mustChangePassword: true, active: true, totpEnabled:true, privacyVersion:true, privacyAcceptedAt:true } } },
   });
   return session?.user.active && session.expiresAt > new Date() ? session.user : null;
 }
@@ -20,7 +22,7 @@ export async function currentUser() {
 export async function requireUser(allowPasswordChange = false) {
   const user = await currentUser();
   if (!user) redirect("/login");
-  if (user.mustChangePassword && !allowPasswordChange) redirect("/conta");
+  if (!allowPasswordChange && (user.mustChangePassword || user.privacyVersion !== privacyVersion || requiresTotp(user.role) && !user.totpEnabled)) redirect("/conta");
   const address = process.env.TRUST_PROXY_IP === "true" ? (await headers()).get("x-real-ip") : null;
   return { ...user, ip: address && isIP(address) ? address : undefined };
 }

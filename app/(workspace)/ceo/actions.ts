@@ -51,6 +51,9 @@ export async function saveGlobalShift(data: FormData) {
   const result = await changeShift(actor, member, day, field(data, "start"), field(data, "end"), field(data, "pauses"), data.get("confirmed") === "on");
   const back = new URLSearchParams({ aviso: result, pessoa: String(member) });
   if (validDay(day)) back.set("semana", day);
+  if (result.startsWith("warnings-")) {
+    for (const key of ["start", "end", "pauses"]) back.set(key, field(data, key));
+  }
   for (const key of ["equipe", "inicio", "fim"]) {
     const value = field(data, key);
     if (key === "equipe" ? id(value) > 0 : validDay(value)) back.set(key, value);
@@ -69,6 +72,8 @@ export async function updateActive(data: FormData) {
 
 export async function updatePeriod(data: FormData) {
   const actor = await requireUser();
-  const code = await setPeriod(actor, field(data, "month"), field(data, "operation") === "close");
+  const operation = field(data, "operation");
+  if (operation !== "close" && operation !== "reopen") redirect("/ceo?aviso=invalid");
+  const code = await setPeriod(actor, field(data, "month"), operation === "close");
   redirect("/ceo?aviso=" + code);
 }

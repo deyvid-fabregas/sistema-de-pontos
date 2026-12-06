@@ -18,6 +18,8 @@ const notices: Record<string, string> = {
   "location-blocked": "A localização ou o IP está fora da política da equipe. Confira a permissão do navegador e a rede utilizada.",
   template: "Modelo salvo.",
   holiday: "Feriado atualizado.",
+  anonymized: "Cadastro anonimizado.",
+  retention: "A conta deve estar desativada e o prazo de retenção configurado e cumprido.",
   late: "O turno terminou. Solicite um ajuste no histórico.",
   closed: "O período está fechado. O CEO precisa reabri-lo antes desta alteração.",
   retroactive: "Somente o CEO altera dias anteriores a hoje.",

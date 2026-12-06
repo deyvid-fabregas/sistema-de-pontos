@@ -1,0 +1,67 @@
+import "./test-database";
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+import { db } from "../lib/db";
+import { hashPassword } from "../lib/password";
+import { privacyVersion } from "../lib/privacy";
+
+async function unusedPort() {
+  const socket=createServer();
+  await new Promise<void>(resolve=>socket.listen(0,"127.0.0.1",resolve));
+  const address=socket.address();
+  assert.ok(address && typeof address==="object");
+  await new Promise<void>((resolve,reject)=>socket.close(err=>err?reject(err):resolve()));
+  return address.port;
+}
+
+async function run() {
+  const port=await unusedPort();
+  const base="http://127.0.0.1:"+port;
+  const server=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(port)],{env:{...process.env,SESSION_SECURE_COOKIE:"false",REQUIRE_2FA_ROLES:"",SENTRY_DSN:""},stdio:"ignore",windowsHide:true});
+  const email=randomUUID()+"@http.test";
+  const password=randomBytes(20).toString("hex");
+  try {
+    let healthy=false;
+    for(let i=0;i<100 && !healthy;i++){
+      try{healthy=(await fetch(base+"/api/health")).ok;}catch{}
+      if(!healthy)await delay(250);
+    }
+    assert.ok(healthy,"Health check do build de produção");
+    const user=await db.user.create({data:{email,name:"Pessoa de teste HTTP",passwordHash:await hashPassword(password),mustChangePassword:true}});
+    const res=await fetch(base+"/login");
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get("x-frame-options"),"DENY");
+    assert.equal(res.headers.get("x-powered-by"),null);
+    assert.match(res.headers.get("content-security-policy")??"",/nonce-/);
+    const html=await res.text();
+    const action=html.match(/name="(\$ACTION_ID_[a-f0-9]+)"/i)?.[1];
+    assert.ok(action,"Identificador do formulário de login");
+    const form=new FormData();form.set(action,"");form.set("email",email);form.set("password",password);
+    const login=await fetch(base+"/login",{method:"POST",headers:{Origin:base},body:form,redirect:"manual"});
+    assert.equal(login.status,303);
+    const cookie=login.headers.getSetCookie().find(c=>/^ponto_session=[^;]/.test(c))?.split(";")[0];
+    assert.ok(cookie,"Cookie da sessão");
+    const options={headers:{Cookie:cookie},redirect:"manual" as const};
+    const restricted=await fetch(base+"/conta/dados",options);
+    assert.equal(new URL(restricted.headers.get("location")!,base).pathname,"/conta");
+    await db.user.update({where:{id:user.id},data:{mustChangePassword:false,privacyVersion,privacyAcceptedAt:new Date()}});
+    const exported=await fetch(base+"/conta/dados",options);
+    assert.equal(exported.status,200);
+    const data=await exported.json();
+    assert.equal(data.email,email);
+    assert.equal("passwordHash" in data,false);
+    const forbidden=await fetch(base+"/anexos/00000000-0000-0000-0000-000000000000.pdf",options);
+    assert.equal(forbidden.status,404);
+    const manifest=await (await fetch(base+"/manifest.webmanifest")).json();
+    for(const icon of manifest.icons)assert.equal((await fetch(base+icon.src)).status,200);
+    assert.equal((await fetch(base+"/offline.html")).status,200);
+    console.log("HTTP OK: saúde, CSP, login, acesso obrigatório à conta, exportação pessoal, anexos e manifest.");
+  } finally {
+    server.kill();
+    await db.user.deleteMany({where:{email}});
+  }
+}
+run().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>db.$disconnect());

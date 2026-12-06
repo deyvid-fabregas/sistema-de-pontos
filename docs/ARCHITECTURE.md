@@ -29,3 +29,5 @@ PunchCounter serializa a numeração global após o bloqueio da pessoa. Uma reve
 A gestão usa locks de pessoa e equipe, auditoria transacional e revisão por dia. O lote reaproveita changeShift em uma transação compartilhada. A pré-visualização do CSV não persiste dados, e a confirmação verifica novamente o escopo. O servidor calcula a distância geográfica e avalia a política de IP no registro da batida.
 
 Notificações são persistidas junto à operação de origem. O cron deduplica por destinatário e chave do evento, verifica escalas e processa e-mails pendentes com reserva temporária. O service worker usa cache apenas para recursos públicos do shell e a página offline.
+
+O TOTP usa as primitivas do Node, AES-256-GCM com vínculo ao ID da conta e hashes de códigos de recuperação. A verificação ocorre sob o mesmo lock da autenticação. O proxy injeta um nonce de CSP por resposta dinâmica. A instrumentação emite erros em JSON com rota e identificador. O health check executa SELECT 1 e retorna 503 quando o banco está indisponível.

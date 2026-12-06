@@ -29,7 +29,7 @@
 
 - [x] Resumo semanal e Painel CEO sinalizam jornadas encerradas com duração abaixo da prevista e exibem o tempo faltante. A verificação de regressão cobre 3 minutos realizados de 8 horas previstas.
 
-Exportação de relatórios, envio de e-mails e integração com folha de pagamento ficam fora da v1.
+O sistema exporta o espelho mensal e envia notificações por SMTP quando configurado. A integração com folha de pagamento continua fora do escopo.
 
 ## Evolução por fases
 
@@ -42,3 +42,7 @@ Fase 3 validada com typecheck, lint, build e integração. A auditoria, o NSR, o
 Fase 4 validada com typecheck, lint, build e integração no MySQL descartável. Inclui gestão de contas e equipes, importação com pré-visualização, modelos e aplicação atômica de escalas, feriados e política de localização por equipe. Nenhuma dependência adicionada.
 
 Fase 5 validada com typecheck, integração MySQL, lint e build. Indicadores, filas paginadas, resumo do revisor, notificações idempotentes, aparência escura e PWA. Nodemailer implementa o transporte SMTP com TLS e @types/nodemailer mantém o TypeScript estrito. A entrega em um provedor de e-mail e a instalação em celular físico dependem de ambiente externo.
+
+Fase 6 validada com typecheck, lint, build, seis testes unitários, integração MySQL e testes HTTP. Inclui 2FA, códigos de recuperação, privacidade, anonimização cadastral por retenção, CI, implantação e backup. O Sentry 11.23.0 é uma dependência opcional para captura no servidor quando há SENTRY_DSN. Um coletor local recebeu o evento de teste. As chaves estrangeiras da migração final ficaram alinhadas ao schema, sem divergência no Prisma. Um dump foi restaurado em outro banco descartável. Docker, GitHub Actions hospedado, SMTP externo, Sentry hospedado e instalação em celular físico ficaram sem ensaio de ponta a ponta.
+
+Durante a fase 3, a remoção de batidas sintéticas consumiu números na sequência da demonstração local. A suíte agora exige banco descartável com nome terminado em _test. O teste local usa conta restrita a essa base e configuração ignorada pelo Git.

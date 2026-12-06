@@ -1,0 +1,48 @@
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?}
+      MYSQL_USER: ${MYSQL_USER:?}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      TZ: UTC
+    volumes:
+      - mysql_prod:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      SESSION_SECURE_COOKIE: "true"
+      TRUST_PROXY_IP: ${TRUST_PROXY_IP:-false}
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:?}
+      REQUIRE_2FA_ROLES: ${REQUIRE_2FA_ROLES:-}
+      RETENTION_DAYS: ${RETENTION_DAYS:-}
+      ADJUSTMENT_MAX_DAYS: ${ADJUSTMENT_MAX_DAYS:-30}
+      LATE_TOLERANCE_MINUTES: ${LATE_TOLERANCE_MINUTES:-0}
+      COMPANY_NAME: ${COMPANY_NAME:?}
+      COMPANY_CNPJ: ${COMPANY_CNPJ:?}
+      UPLOAD_DIR: /var/lib/ponto/uploads
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - uploads_prod:/var/lib/ponto/uploads
+volumes:
+  mysql_prod:
+  uploads_prod:

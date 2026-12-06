@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/space-grotesk";
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
   description: "Registro de jornada, escalas e ajustes de ponto.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  await connection();
   return <html lang="pt-BR"><body><RegisterWorker />{children}</body></html>;
 }

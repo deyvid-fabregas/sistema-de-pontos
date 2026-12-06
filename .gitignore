@@ -6,3 +6,7 @@ node_modules/
 next-env.d.ts
 
 .private-uploads/
+
+.env.production
+.env.production.local
+.env.test.local

@@ -15,7 +15,7 @@ export async function editAccount(actor: Actor, userId: number, name: string, em
       if (!chiefs.some(c => c.id === actor.id)) return "denied";
       await tx.$queryRaw`SELECT id FROM User WHERE id=${userId} FOR UPDATE`;
       const user = await tx.user.findUnique({ where: { id:userId } });
-      if (!user) return "invalid";
+      if (!user || user.anonymizedAt) return "invalid";
       if (password !== undefined) {
         const { matchesPassword } = await import("./password");
         if (await matchesPassword(password,user.passwordHash)) return "invalid";

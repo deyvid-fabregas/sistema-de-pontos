@@ -18,7 +18,7 @@ export async function signIn(data: FormData) {
   const password = data.get("password");
   if (typeof password !== "string" || password.length > 128 || email.length > 191) redirect("/login?erro=1");
   const address = process.env.TRUST_PROXY_IP === "true" ? (await headers()).get("x-real-ip") : null;
-  const session = await authenticate(email, password, address && isIP(address) ? address : "local");
+  const session = await authenticate(email, password, address && isIP(address) ? address : "local", value(data,"code").slice(0,64));
   if (!session) redirect("/login?erro=1");
   await setSessionCookie(session.token, session.expiresAt);
   redirect(session.mustChangePassword ? "/conta" : "/");
@@ -45,6 +45,9 @@ export async function saveShift(data: FormData) {
   const result = await changeShift(user, member, day, value(data, "start"), value(data, "end"), value(data, "pauses"), data.get("confirmed") === "on");
   const back = new URLSearchParams({ aviso: result, pessoa: String(member) });
   if (validDay(day)) back.set("semana", day);
+  if (result.startsWith("warnings-")) {
+    for (const key of ["start", "end", "pauses"]) back.set(key, value(data, key));
+  }
   for (const key of ["inicio", "fim"]) {
     const date = value(data, key);
     if (validDay(date)) back.set(key, date);
