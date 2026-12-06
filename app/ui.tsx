@@ -11,6 +11,9 @@ export const roleName: Record<Role, string> = {
 };
 
 const notices: Record<string, string> = {
+  "permission-saved": "Permissão de entrada atualizada.",
+  "choose-members": "Marque pelo menos uma pessoa para alterar a autorização.",
+  "window-ended": "O horário autorizado para a entrada terminou.",
   "account-updated": "Acesso atualizado.",
   "team-leader": "Substitua o supervisor ou responsável por ajustes da equipe antes de desativar a conta.",
   "last-ceo": "É necessário manter pelo menos um CEO ativo.",

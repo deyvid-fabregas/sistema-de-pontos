@@ -1,0 +1,1 @@
+ALTER TABLE `User` ADD COLUMN `allowOutsideShift` BOOLEAN NOT NULL DEFAULT false;

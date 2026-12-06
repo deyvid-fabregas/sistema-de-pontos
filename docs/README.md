@@ -77,6 +77,8 @@ O Codex encontra as regras do projeto no `AGENTS.md` da raiz.
 
 ## Contas e sessões
 
+No **Painel CEO → Escalas e auditoria → Autorizações de entrada**, escolha a data e clique em **Carregar pessoas do dia**. Marque um ou mais funcionários ou supervisores com turno, preencha **Liberar a partir de** e **Permitir até** e clique em **Salvar para as pessoas marcadas**. A lista mostra o turno e a autorização vigente de cada pessoa. Por exemplo, uma autorização das 10:00 às 13:00 aceita a entrada até 13:00:59 de São Paulo. Para revogar em lote, marque as pessoas e clique em **Restaurar horário normal das marcadas**.
+
 Em **Minha conta**, altere a senha. Para desativar ou reativar uma conta, selecione a pessoa nos filtros do **Painel CEO**. Use `npm run sessions:cleanup` para remover sessões vencidas. Ative `TRUST_PROXY_IP=true` somente se a aplicação aceitar conexões exclusivamente de um proxy que sobrescreve X-Real-IP com o endereço do cliente. Sem IP confiável, o limite é aplicado somente por e-mail.
 
 O painel CEO fecha e reabre meses. Em **Afastamentos**, solicite folga ou férias e acompanhe a aprovação. As variáveis `ADJUSTMENT_MAX_DAYS` (30) e `LATE_TOLERANCE_MINUTES` (0) controlam o prazo e o indicador de atraso. Configure `UPLOAD_DIR` em diretório privado persistente fora da pasta pública e inclua-o no backup.

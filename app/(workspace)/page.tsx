@@ -24,7 +24,7 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
       <Link href="/conta" className="secondary w-fit">Minha conta</Link>
     </section>
   </>;
-  const state = await todayState(db, user.id, now);
+  const state = await todayState(db, user.id, now, user.role);
   const { aviso, liberacao } = await searchParams;
   const restriction = state.next === "IN" ? entryRestriction(user.role, state.day, state.plan, now) : null;
   const release = restriction?.code === "early" ? restriction.release
@@ -50,12 +50,14 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
         <div className="grid gap-2 border-t border-slate-700 pt-4">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-200"><CalendarDays size={17} aria-hidden />Turno previsto{state.day !== today && " · " + shortDay(state.day)}</h3>
           <div className="[&_.small]:text-slate-300"><PlanDetails plan={state.plan} /></div>
+          {state.plan?.entryFrom && state.plan.entryUntil && (user.role === "EMPLOYEE" || user.role === "SUPERVISOR") &&
+            <p>Entrada autorizada em {shortDay(state.day)}, das {state.plan.entryFrom} às {state.plan.entryUntil}.</p>}
         </div>
         {release && <div role="status" className="warning">
           <LockKeyhole size={18} aria-hidden />
           <span>Entrada disponível a partir das <strong className="tabular-nums">{release}</strong>.</span>
         </div>}
-        {restriction?.code === "late" ? <p>O turno terminou. Solicite um ajuste no histórico.</p> : restriction?.code === "no-shift" ? <p className="flex gap-2 text-sm text-slate-200"><LockKeyhole size={18} className="shrink-0" aria-hidden />A entrada exige um turno previsto para hoje.</p>
+        {restriction?.code === "window-ended" ? <p>O horário autorizado para a entrada terminou.</p> : restriction?.code === "late" ? <p>O turno terminou. Solicite um ajuste no histórico.</p> : restriction?.code === "no-shift" ? <p className="flex gap-2 text-sm text-slate-200"><LockKeyhole size={18} className="shrink-0" aria-hidden />A entrada exige um turno previsto para hoje.</p>
           : state.next && !state.alreadyRecorded ? <form action={punch}>
           <input type="hidden" name="day" value={state.day} /><input type="hidden" name="slot" value={state.next} />
           <LocationFields />

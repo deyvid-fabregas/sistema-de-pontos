@@ -2,7 +2,7 @@ import "./test-database";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Role } from "@prisma/client";
-import { administrationDirectory, createAccount } from "../lib/administration";
+import { administrationDirectory, createAccount, setEntryWindow } from "../lib/administration";
 import { createCeo } from "../lib/create-ceo";
 import { anonymize } from "../lib/privacy";
 import { beginEnrollment, finishEnrollment, openSecret, totpAt } from "../lib/totp";
@@ -130,6 +130,38 @@ async function run() {
       assert.deepEqual(entryRestriction(role, today, parsePlan("", "", ""), new Date()), { code: "no-shift" });
     }
     assert.equal(entryRestriction("CEO", today, plan, localInstant(today, "07:00")!), null);
+    const batchMembers: number[] = [];
+    for (const role of ["EMPLOYEE", "SUPERVISOR"] as const) {
+      const target = await create(role, role === "EMPLOYEE" ? 198 : 199);
+      batchMembers.push(target.id);
+      const window = { entryFrom: "00:00", entryUntil: "23:59" };
+      assert.equal(await setEntryWindow(supervisor, target.id, today, window), "denied");
+      assert.equal(await setEntryWindow(ceo, target.id, today, window), "no-shift");
+      assert.deepEqual(await recordPunch(target.id, today, "IN"), { code: "no-shift" });
+      const beforeShift = clock(new Date()) < "12:00";
+      const [start, end] = beforeShift ? ["22:00", "23:00"] : ["01:00", "02:00"];
+      assert.equal(await changeShift(ceo, target.id, today, start, end, "", true), "shift");
+      assert.equal(await setEntryWindow(ceo, target.id, today, window), "permission-saved");
+      assert.equal(await setEntryWindow(ceo, target.id, today, null), "permission-saved");
+      assert.deepEqual(await recordPunch(target.id, today, "IN"), beforeShift ? { code: "early", release: "21:50" } : { code: "late" });
+      assert.equal(await setEntryWindow(ceo, target.id, today, window), "permission-saved");
+      const limited = { ...plan!, entryFrom: "10:00", entryUntil: "13:00" };
+      assert.deepEqual(entryRestriction(role, today, limited, localInstant(today, "09:59")!), { code: "early", release: "10:00" });
+      assert.equal(entryRestriction(role, today, limited, localInstant(today, "10:00")!), null);
+      assert.equal(entryRestriction(role, today, limited, new Date(+localInstant(today, "13:00")! + 59999)), null);
+      assert.deepEqual(entryRestriction(role, today, limited, localInstant(today, "13:01")!), { code: "window-ended" });
+      assert.deepEqual(entryRestriction(role, today, limited, localInstant(addDays(today, 1), "10:00")!), { code: "window-ended" });
+      assert.equal(await recordPunch(target.id, today, "IN"), "punch");
+      assert.equal(await recordPunch(target.id, today, "IN"), "stale");
+    }
+    assert.equal(await setEntryWindow(ceo, reviewer.id, today, null), "denied");
+    const batchShifts = { userId: { in: batchMembers }, day: today };
+    assert.equal(await setEntryWindow(ceo, [...batchMembers, employee.id], today, null), "no-shift");
+    assert.equal(await db.shift.count({ where: { ...batchShifts, entryUntil: "23:59" } }), 2);
+    assert.equal(await setEntryWindow(ceo, batchMembers, today, null), "permission-saved");
+    assert.equal(await db.shift.count({ where: { ...batchShifts, entryUntil: null } }), 2);
+    assert.equal(await setEntryWindow(ceo, batchMembers, today, { entryFrom: "08:00", entryUntil: "23:59" }), "permission-saved");
+    assert.equal(await db.shift.count({ where: { ...batchShifts, entryFrom: "08:00", entryUntil: "23:59" } }), 2);
     assert.deepEqual(await recordPunch(employee.id, today, "IN"), { code: "no-shift" });
     assert.deepEqual(await recordPunch(reviewer.id, today, "IN"), { code: "no-shift" });
     if (clock(new Date()) < "23:48") {

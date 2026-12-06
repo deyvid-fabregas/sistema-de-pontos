@@ -22,6 +22,7 @@ enum Status {
 }
 
 model User {
+  allowOutsideShift Boolean @default(false) @ignore
   id           Int      @id @default(autoincrement())
   email        String   @unique
   name         String
@@ -79,6 +80,8 @@ model Session {
 }
 
 model Shift {
+  entryFrom String? @db.Char(5)
+  entryUntil String? @db.Char(5)
   id      Int    @id @default(autoincrement())
   userId  Int
   day     String @db.Char(10)

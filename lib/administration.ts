@@ -3,6 +3,7 @@ import { audit } from "./audit";
 import { db, lockTeam } from "./db";
 import { hashPassword } from "./password";
 import type { Actor } from "./service";
+import { clock, dayKey, validClock, validDay } from "./time";
 
 export async function administrationDirectory(actor: Actor, page = 1, search = "", team?: number, person?: number) {
   if (actor.role !== "CEO") return null;
@@ -18,6 +19,34 @@ export async function administrationDirectory(actor: Actor, page = 1, search = "
     }),
   ]);
   return { people: people.slice(0,25), teams, more: people.length > 25 };
+}
+
+export async function setEntryWindow(actor: Actor, members: number | number[], day: string, window: { entryFrom: string; entryUntil: string } | null) {
+  if (actor.role !== "CEO") return "denied";
+  const ids = [...new Set(Array.isArray(members) ? members : [members])].sort((a, b) => a - b);
+  if (!ids.length || ids.some(id => !Number.isSafeInteger(id) || id < 1)) return "choose-members";
+  if (!validDay(day)) return "invalid";
+  return db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM \`User\` WHERE id IN (${Prisma.join([...new Set([...ids, actor.id])])}) ORDER BY id FOR UPDATE`;
+    const chief = await tx.user.findFirst({ where: { id: actor.id, active: true, role: "CEO" }, select: { id: true } });
+    if (!chief) return "denied";
+    const eligible = await tx.user.count({ where: { id: { in: ids }, active: true, role: { in: ["EMPLOYEE", "SUPERVISOR"] } } });
+    if (eligible !== ids.length) return "denied";
+    const now = new Date();
+    if (day < dayKey(now) || (window && (!validClock(window.entryFrom) || !validClock(window.entryUntil)
+      || window.entryFrom > window.entryUntil || (day === dayKey(now) && window.entryUntil < clock(now))))) return "invalid";
+    const shifts = await tx.shift.findMany({ where: { userId: { in: ids }, day, start: { not: null } } });
+    if (shifts.length !== ids.length) return "no-shift";
+    const data = window ?? { entryFrom: null, entryUntil: null };
+    const changed = shifts.filter(shift => shift.entryFrom !== data.entryFrom || shift.entryUntil !== data.entryUntil);
+    if (!changed.length) return "unchanged";
+    await tx.shift.updateMany({ where: { id: { in: changed.map(s => s.id) } }, data });
+    await tx.auditLog.createMany({ data: changed.map(s => ({
+      actorId: actor.id, ip: actor.ip, action: "Janela de entrada", targetType: "Escala", targetId: String(s.id),
+      before: { userId: s.userId, day, entryFrom: s.entryFrom, entryUntil: s.entryUntil }, after: { userId: s.userId, day, ...data },
+    })) });
+    return "permission-saved";
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
 
 export async function createAccount(actor: Actor, name: string, email: string, password: unknown, roleName: string, teamId: number | null) {

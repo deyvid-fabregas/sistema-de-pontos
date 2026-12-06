@@ -33,12 +33,17 @@ async function timeline(client: Prisma.TransactionClient, userId: number, from: 
   };
 }
 
-export async function todayState(client: Prisma.TransactionClient, userId: number, now: Date) {
+export async function todayState(client: Prisma.TransactionClient, userId: number, now: Date, role: Role) {
   const today = dayKey(now);
   const yesterday = addDays(today, -1);
   const data = await timeline(client, userId, yesterday, today);
   const previous = data(yesterday);
-  const day = activeDay(today, now, previous.plan, previous.events, data(today).events);
+  const current = data(today);
+  const usesWindow = role === "EMPLOYEE" || role === "SUPERVISOR";
+  const todayWindowOpen = current.plan?.entryFrom && current.plan.entryUntil && current.plan.start &&
+    clock(now) >= current.plan.entryFrom && clock(now) <= current.plan.entryUntil;
+  const day = usesWindow && !previous.events.has("IN") && (previous.plan?.entryUntil || todayWindowOpen)
+    ? today : activeDay(today, now, previous.plan, previous.events, current.events);
   const view = data(day);
   const next = nextSlot(view.events, view.plan);
   return { ...view, next, alreadyRecorded: view.originals.some(punch => punch.slot === next) };
@@ -48,18 +53,16 @@ export function recordPunch(userId: number, day: string, slot: string, point: Co
   if (!validDay(day) || !slots.includes(slot)) return Promise.resolve("invalid");
   return withLockedUser(userId, async tx => {
     const now = new Date();
-    const state = await todayState(tx, userId, now);
+    const person = await tx.user.findUnique({ where: { id: userId }, select: { role: true, name: true, teamId: true, active: true } });
+    if (!person?.active) return "denied";
+    const state = await todayState(tx, userId, now, person.role);
     if (state.day !== day || state.next !== slot || state.alreadyRecorded) return "stale";
     if (slot === "IN") {
-      const user = await tx.user.findUnique({ where: { id: userId }, select: { role: true } });
-      if (!user) return "denied";
-      const restriction = entryRestriction(user.role, day, state.plan, now);
+      const restriction = entryRestriction(person.role, day, state.plan, now);
       if (restriction) return restriction;
     }
     state.events.set(slot, now);
     if (!validSequence(state.events)) return "sequence";
-    const person = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, teamId: true, active: true } });
-    if (!person.active) return "denied";
     if (person.teamId) await lockTeam(tx, person.teamId);
     const team = person.teamId ? await tx.team.findUnique({where:{id:person.teamId}}) : null;
     const check = locationCheck(team,point,ip);
@@ -70,10 +73,16 @@ export function recordPunch(userId: number, day: string, slot: string, point: Co
   });
 }
 
-export function entryRestriction(role: Role, day: string, plan: Plan | null | undefined, now: Date) {
+export function entryRestriction(role: Role, day: string, plan: (Plan & { entryFrom?: string | null; entryUntil?: string | null }) | null | undefined, now: Date) {
   if (role === "CEO") return null;
   const schedule = plannedTimes(day, plan);
   if (!schedule) return { code: "no-shift" } as const;
+  if (plan?.entryFrom && plan.entryUntil && (role === "EMPLOYEE" || role === "SUPERVISOR")) {
+    const time = clock(now);
+    if (dayKey(now) !== day || time > plan.entryUntil) return { code: "window-ended" } as const;
+    if (time < plan.entryFrom) return { code: "early", release: plan.entryFrom } as const;
+    return null;
+  }
   if (now > schedule.end) return { code: "late" } as const;
   const releaseAt = new Date(schedule.start.getTime() - 10 * 60000);
   return now < releaseAt ? { code: "early", release: clock(releaseAt) } as const : null;

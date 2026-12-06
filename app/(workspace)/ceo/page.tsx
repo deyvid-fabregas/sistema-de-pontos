@@ -5,15 +5,15 @@ import { redirect } from "next/navigation";
 import { administrationDirectory } from "../../../lib/administration";
 import { db } from "../../../lib/db";
 import { requireUser } from "../../../lib/auth";
-import { clock, dayKey, duration, shortDay } from "../../../lib/time";
+import { clock, dayKey, duration, shortDay, validDay } from "../../../lib/time";
 import { attendanceIssue, historyRange, selectedWeek, timeHistory, weeklyShifts } from "../../../lib/views";
 import { type Plan } from "../../../lib/work";
 import { DayLabel, EmptyState, Heading, Notice, PlanDetails, roleName } from "../../ui";
-import { addAccount, saveGlobalShift, updateActive, updatePeriod } from "./actions";
+import { addAccount, saveGlobalShift, updateActive, updatePeriod, updatePunchPermission } from "./actions";
 import { PointHistory } from "../../point-history";
 import { TeamManagement } from "./teams";
 
-type Filters = { pagina?: string; q?:string; pessoa?: string; equipe?: string; inicio?: string; fim?: string; semana?: string; start?: string; end?: string; pauses?: string; aviso?: string };
+type Filters = { pagina?: string; q?:string; pessoa?: string; equipe?: string; inicio?: string; fim?: string; semana?: string; start?: string; end?: string; pauses?: string; aviso?: string; dia?: string; autorizacao?: string };
 
 export default async function Administration({ searchParams }: { searchParams: Promise<Filters> }) {
   const actor = await requireUser();
@@ -39,6 +39,13 @@ export default async function Administration({ searchParams }: { searchParams: P
     selected ? weeklyShifts(selected.id, week) : [],
   ]);
   const today = dayKey();
+  const day = query.dia && validDay(query.dia) && query.dia >= today ? query.dia : today;
+  const accounts = await db.user.findMany({
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    select: { id: true, name: true, email: true, role: true, active: true,
+      shifts: { where: { day }, select: { start: true, end: true, entryFrom: true, entryUntil: true } } },
+  });
+  const candidates = accounts.filter(person => person.active && (person.role === "EMPLOYEE" || person.role === "SUPERVISOR"));
 
   return <>
     <Heading title="Painel CEO" description="Gerencie contas e escalas e consulte os registros de toda a empresa." />
@@ -73,7 +80,7 @@ export default async function Administration({ searchParams }: { searchParams: P
           {teams.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>
         <label>Pessoa<select name="pessoa" defaultValue={member?.id ?? ""}><option value="">Todas as contas</option>
-          {people.map(item => <option key={item.id} value={item.id}>{item.name} · {item.email}</option>)}
+          {accounts.map(item => <option key={item.id} value={item.id}>{item.name} · {item.email}</option>)}
         </select></label>
         <label>Semana da escala e do resumo<input type="date" name="semana" defaultValue={week[0]} required /></label>
         <label>Início do histórico<input type="date" name="inicio" defaultValue={range.from} required /></label>
@@ -83,7 +90,44 @@ export default async function Administration({ searchParams }: { searchParams: P
     </section>
     <section id="escalas" className="grid gap-3">
       <h2>Escalas e auditoria</h2>
-      {!selected ? <p className="small">Selecione uma pessoa para consultar e editar a escala e ver as revisões.</p> : <>
+      <section id="autorizacoes" className="card grid gap-4">
+        <h3 className="font-display text-xl font-bold">Autorizações de entrada</h3>
+        <form action="/ceo#autorizacoes" className="flex flex-wrap items-end gap-3">
+          <label>Dia da autorização<input type="date" name="dia" defaultValue={day} min={today} required /></label>
+          <button className="secondary">Carregar pessoas do dia</button>
+        </form>
+        <Notice code={query.autorizacao} />
+        <form action={updatePunchPermission} className="grid gap-4">
+          <input type="hidden" name="batch" value="1" /><input type="hidden" name="day" value={day} />
+          <fieldset className="grid gap-1">
+            <legend className="font-bold">Marque as pessoas para {day.split("-").reverse().join("/")}</legend>
+            <div className="max-h-72 overflow-y-auto">
+              {candidates.map(person => {
+                const shift = person.shifts[0];
+                return <label key={person.id} className="check-row">
+                  <input type="checkbox" name="member" value={person.id} disabled={!shift?.start} />
+                  <span>{person.name} · {roleName[person.role]} <span className="small">({person.email})</span>
+                    <span className="small block">{shift?.start ? `Turno ${shift.start}–${shift.end}` : "Sem turno previsto"}
+                      {shift?.entryFrom && ` · Entrada autorizada das ${shift.entryFrom} às ${shift.entryUntil}`}</span>
+                  </span>
+                </label>;
+              })}
+              {!candidates.length && <p>Nenhum funcionário ou supervisor ativo.</p>}
+            </div>
+          </fieldset>
+          {candidates.some(p => p.shifts[0]?.start) ? <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label>Liberar a partir de<input type="time" name="entryFrom" required defaultValue={day === today ? clock(new Date()) : ""} /></label>
+              <label>Permitir até<input type="time" name="entryUntil" required /></label>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button className="button">Salvar para as pessoas marcadas</button>
+              <button className="secondary" name="operation" value="remove" formNoValidate>Restaurar horário normal das marcadas</button>
+            </div>
+          </> : <p className="small">Escolha outro dia ou cadastre um turno para habilitar a seleção.</p>}
+        </form>
+      </section>
+      {!selected ? <p className="small">Para consultar o histórico de uma escala individual, use o filtro Pessoa acima.</p> : <>
         <p className="small">Informe pausas como 12:00-13:00, 15:00-15:15. Para marcar folga, deixe os horários e as pausas vazios.</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {week.map(day => {
@@ -103,6 +147,16 @@ export default async function Administration({ searchParams }: { searchParams: P
                 {confirmWarning && <label className="check-row"><input type="checkbox" name="confirmed" /> Salvar mesmo assim</label>}
               <button className="button">Salvar dia</button>
               </form>
+              {day >= today && shift?.start && (selected.role === "EMPLOYEE" || selected.role === "SUPERVISOR") &&
+                <form action={updatePunchPermission} className="grid gap-3 border-t border-line pt-3">
+                  <h4 className="font-bold">Autorização de entrada · {shortDay(day)}</h4>
+                  <p className="small">Neste dia, a entrada será permitida somente entre os horários definidos, no fuso de São Paulo.</p>
+                  <input type="hidden" name="day" value={day} /><input type="hidden" name="member" value={selected.id} />
+                  <label>Liberar a partir de<input type="time" name="entryFrom" required defaultValue={shift.entryFrom ?? (day === today ? clock(new Date()) : shift.start)} /></label>
+                  <label>Permitir até<input type="time" name="entryUntil" required defaultValue={shift.entryUntil ?? ""} /></label>
+                  <button className="secondary">Salvar autorização do dia</button>
+                  {shift.entryFrom && <button name="operation" value="remove" formNoValidate className="secondary">Voltar ao horário normal</button>}
+                </form>}
               {shift?.edits.map(edit => <details key={edit.id} className="text-sm">
                 <summary>{edit.editor.name} · {shortDay(dayKey(edit.changedAt))} às {clock(edit.changedAt)}</summary>
                 <div className="mt-2 grid gap-2"><div><p className="small">Antes</p><PlanDetails plan={edit.before as Plan | null} /></div>

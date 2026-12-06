@@ -1,5 +1,11 @@
 # Progresso
 
+## Permissão de entrada fora do horário
+
+O painel exibe os nomes diretamente em Autorizações de entrada e permite aplicar ou revogar a mesma janela para várias pessoas na data escolhida. A operação valida todo o grupo antes de gravar e mantém a auditoria individual.
+
+No Painel CEO, cada dia com turno de funcionário ou supervisor tem uma autorização de entrada editável com início e limite em horas e minutos. Hoje exibe a janela e o servidor a verifica na transação da batida. A autorização e sua revogação ficam na auditoria.
+
 ## Minha conta e controles de seleção
 
 Minha conta ganhou seções de senha, autenticação em dois fatores e privacidade, com formulário focado no primeiro acesso. A confirmação da senha é verificada no navegador e na Server Action. As telas de conta, CEO, equipe e gestão passaram a usar rótulos clicáveis de pelo menos 44 px para os checkboxes.

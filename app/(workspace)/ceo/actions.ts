@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { setPeriod } from "../../../lib/periods";
 import { setActive } from "../../../lib/access";
-import { createAccount } from "../../../lib/administration";
+import { createAccount, setEntryWindow } from "../../../lib/administration";
 import { requireUser } from "../../../lib/auth";
 import { changeShift } from "../../../lib/service";
 import { changeTeamSupervisor, createTeam, moveTeamMember } from "../../../lib/teams";
@@ -58,6 +58,22 @@ export async function saveGlobalShift(data: FormData) {
     const value = field(data, key);
     if (key === "equipe" ? id(value) > 0 : validDay(value)) back.set(key, value);
   }
+  redirect(`/ceo?${back}#escalas`);
+}
+
+export async function updatePunchPermission(data: FormData) {
+  const actor = await requireUser();
+  if (actor.role !== "CEO") redirect("/");
+  const members = data.getAll("member").map(value => id(String(value)));
+  const day = field(data, "day");
+  const result = await setEntryWindow(actor, members, day, data.get("operation") === "remove" ? null :
+    { entryFrom: field(data, "entryFrom"), entryUntil: field(data, "entryUntil") });
+  if (data.has("batch")) {
+    const back = new URLSearchParams({ dia: day, autorizacao: result });
+    redirect(`/ceo?${back}#autorizacoes`);
+  }
+  const back = new URLSearchParams({ pessoa: String(members[0]), aviso: result });
+  if (validDay(day)) back.set("semana", day);
   redirect(`/ceo?${back}#escalas`);
 }
 
