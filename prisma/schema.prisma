@@ -208,7 +208,7 @@ model PunchCounter {
 
 model AuditLog {
   id Int @id @default(autoincrement())
-  actorId Int
+  actorId Int?
   action String
   targetType String
   targetId String

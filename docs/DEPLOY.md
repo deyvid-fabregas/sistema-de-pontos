@@ -11,7 +11,21 @@ curl --fail http://127.0.0.1:3000/api/health
 
 O processo da aplicação roda como o usuário node e executa as migrações antes de aceitar tráfego. A porta publicada fica no loopback. Configure um proxy reverso com HTTPS, limite de corpo suficiente para anexos de 5 MB e `SESSION_SECURE_COOKIE=true`. Quando o proxy for o único caminho de acesso, faça-o sobrescrever X-Real-IP e X-Forwarded-Proto e habilite `TRUST_PROXY_IP=true`. Confirme HSTS pelo endereço HTTPS. Restrinja o acesso aos arquivos de configuração e ao volume de uploads. O download de anexos passa pela autorização do servidor.
 
-O provisionamento inicial de CEO em banco novo deve ocorrer por um procedimento administrativo com credencial individual, hash scrypt compatível e troca obrigatória. Em uma migração de instalação existente, confira as contas e seus papéis antes de liberar acesso.
+## Primeiro CEO
+
+Com a aplicação em execução, use Bash para passar uma senha temporária sem gravá-la no histórico. O subshell descarta a variável ao terminar.
+
+```bash
+(
+  read -rs -p 'Senha inicial do CEO: ' CEO_INITIAL_PASSWORD
+  echo
+  export CEO_INITIAL_PASSWORD
+  docker compose --env-file .env.production -f docker-compose.prod.yml exec -T -e CEO_INITIAL_PASSWORD app npm run admin:create-ceo -- --name "Nome do responsável" --email "direcao@empresa.com.br"
+)
+```
+
+No primeiro acesso, troque a senha, aceite a política de privacidade e cadastre o autenticador se CEO estiver em REQUIRE_2FA_ROLES. O comando cria apenas a conta administrativa. O seed continua exclusivo da demonstração. Para provisionar outro CEO ativo, o operador precisa informar `--permitir-outro` explicitamente.
+ Em uma migração de instalação existente, confira as contas e seus papéis antes de liberar acesso.
 
 ## Tarefas agendadas
 
@@ -53,3 +67,4 @@ O hook `onRequestError` em `instrumentation.ts` registra rota, método, instante
 - [ ] Executar os testes em banco descartável; a suíte cria e exclui registros próprios.
 
 - [ ] Teste logins com IP conhecido e desconhecido. Sem IP válido, somente o e-mail limita as tentativas. Um aviso JSON `proxy_ip_indisponivel` indica cabeçalho inválido com confiança habilitada.
+- [ ] Criar o primeiro CEO pelo comando administrativo e concluir o primeiro acesso.

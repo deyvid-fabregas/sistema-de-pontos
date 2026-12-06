@@ -51,3 +51,4 @@ Fase 6 validada com typecheck, lint, build, seis testes unitários, integração
 Durante a fase 3, a remoção de batidas sintéticas consumiu números na sequência da demonstração local. A suíte agora exige banco descartável com nome terminado em _test. O teste local usa conta restrita a essa base e configuração ignorada pelo Git.
 
 - Login e políticas de equipe distinguem IP desconhecido de IP confiável. Falhas sem endereço ficam restritas ao e-mail.
+- Provisionamento transacional de CEO por CLI com senha oculta ou variável temporária e origem explícita na auditoria.
