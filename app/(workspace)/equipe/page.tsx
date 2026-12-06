@@ -91,7 +91,7 @@ export default async function TeamSchedule({ searchParams }: {
                 <label>Saída<input type="time" name="end" defaultValue={confirmWarning ? query.end ?? "" : shift?.end ?? ""} /></label>
               </div>
               <label>Pausas<input name="pauses" maxLength={95} defaultValue={confirmWarning ? query.pauses ?? "" : shift?.pauses ?? ""} placeholder="12:00-13:00" /></label>
-              {confirmWarning && <label><input type="checkbox" name="confirmed" /> Salvar mesmo assim</label>}
+              {confirmWarning && <label className="check-row"><input type="checkbox" name="confirmed" /> Salvar mesmo assim</label>}
               <button className="button">Salvar dia</button>
             </form>}
           </section>;

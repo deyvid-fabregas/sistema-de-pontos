@@ -19,6 +19,8 @@ O componente `Brand` reúne o ícone HardHat, AÉCIO CONSTRUTORA e a assinatura 
 
 ## Componentes
 
+- Use `.check-row` no rótulo que envolve um checkbox ou radio. Toda a linha é clicável, com altura mínima de 44 px e controle nativo de 20 px alinhado ao texto.
+
 - Use `.card` em superfícies de conteúdo e `.schedule-changed` em dias com revisões. Identifique a mudança com “Escala alterada”.
 - Use `.button` para ações principais e `.secondary` para ações auxiliares. No ponto, a entrada usa âmbar, as pausas usam ardósia e a saída usa rosa. Controles comuns têm ao menos 44 px de altura e o botão de ponto tem ao menos 56 px.
 - Use `.chip` e seus modificadores semânticos para estados curtos. Use `.warning` para avisos contextuais. Inclua texto para comunicar o estado.
