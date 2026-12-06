@@ -17,7 +17,7 @@ Pré-requisitos: Node.js 22.13 ou mais recente na série 22, ou Node.js 24 ou su
    npm run dev
    ```
 
-3. No PC, abra `http://localhost:3000`. Para testar em um celular, inicie o app com `npm run dev -- --hostname 0.0.0.0`, conecte ambos à mesma rede e acesse `http://IP-DO-PC:3000` no celular. No Windows, o IPv4 da rede aparece em `ipconfig`. O firewall do PC precisa permitir a porta 3000 nessa rede privada. O MySQL fica vinculado à interface local.
+3. No PC, abra `http://localhost:3000`. Para testar em um celular, inicie o app com `npm run dev -- --hostname 0.0.0.0`, conecte ambos à mesma rede e acesse `http://IP-DO-PC:3000` no celular. Defina `DEV_ALLOWED_ORIGINS` no `.env` com o IP ou os nomes de host adicionais, separados por vírgulas, e reinicie o servidor. A lista é vazia por padrão e vale somente fora de produção. No Windows, o IPv4 da rede aparece em `ipconfig`. O firewall do PC precisa permitir a porta 3000 nessa rede privada. O MySQL fica vinculado à interface local.
 
 O relógio exibido e os horários informados usam São Paulo. Os instantes persistidos usam UTC. As credenciais abaixo são fictícias e destinadas ao banco de demonstração.
 
@@ -81,7 +81,7 @@ Em **Minha conta**, altere a senha. Para desativar ou reativar uma conta, seleci
 
 O painel CEO fecha e reabre meses. Em **Afastamentos**, solicite folga ou férias e acompanhe a aprovação. As variáveis `ADJUSTMENT_MAX_DAYS` (30) e `LATE_TOLERANCE_MINUTES` (0) controlam o prazo e o indicador de atraso. Configure `UPLOAD_DIR` em diretório privado persistente fora da pasta pública e inclua-o no backup.
 
-Configure `COMPANY_NAME` e `COMPANY_CNPJ` antes de registrar batidas. Use **Hoje** ou **Histórico** para imprimir um comprovante e **Espelho mensal** para baixar o CSV ou imprimir por pessoa ou equipe. Em **Painel CEO**, consulte as operações auditadas e os acessos. O comando de seed numera os registros de demonstração após sua criação.
+Configure `COMPANY_NAME` e `COMPANY_CNPJ` antes de registrar batidas. Use **Hoje** ou **Histórico** para imprimir um comprovante e **Espelho mensal** para baixar o CSV ou imprimir por pessoa ou equipe. Em **Painel CEO**, consulte as operações auditadas e os acessos. Use `npm run db:seed` exclusivamente em banco de demonstração, nunca em banco real. Ele executa `scripts/number-demo-punches.ts`, que grava NSR em batidas existentes ainda sem numeração.
 
 Em **Gestão de pessoal**, o CEO edita contas, equipes, feriados e políticas de localização. Supervisores e CEO podem importar CSV com cabeçalho `nome;e-mail;equipe`, administrar seus modelos e aplicar escalas por período. Para copiar uma semana, informe uma semana de origem e um destino de segunda a domingo. No celular, o navegador precisa de contexto seguro para compartilhar localização.
 

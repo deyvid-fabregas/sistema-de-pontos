@@ -25,7 +25,8 @@ Com a aplicação em execução, use Bash para passar uma senha temporária sem 
 ```
 
 No primeiro acesso, troque a senha, aceite a política de privacidade e cadastre o autenticador se CEO estiver em REQUIRE_2FA_ROLES. O comando cria apenas a conta administrativa. O seed continua exclusivo da demonstração. Para provisionar outro CEO ativo, o operador precisa informar `--permitir-outro` explicitamente.
- Em uma migração de instalação existente, confira as contas e seus papéis antes de liberar acesso.
+
+Em uma migração de instalação existente, confira as contas e seus papéis antes de liberar acesso.
 
 ## Tarefas agendadas
 
@@ -65,7 +66,8 @@ O hook `onRequestError` em `instrumentation.ts` registra rota, método, instante
 - [ ] Ensaiar restauração, migrações, fechamento e reabertura, SMTP, cron e alertas de falha.
 - [ ] Testar a instalação da PWA e a permissão de localização em celular físico.
 - [ ] Executar os testes em banco descartável; a suíte cria e exclui registros próprios.
-
 - [ ] Teste logins com IP conhecido e desconhecido. Sem IP válido, somente o e-mail limita as tentativas. Um aviso JSON `proxy_ip_indisponivel` indica cabeçalho inválido com confiança habilitada.
 - [ ] Criar o primeiro CEO pelo comando administrativo e concluir o primeiro acesso.
 - [ ] Em celular físico, testar a precisão do GPS dentro e fora do raio pelo endereço HTTPS da implantação.
+
+Use `npm run db:seed` exclusivamente em banco de demonstração, nunca em banco real. Ele executa `scripts/number-demo-punches.ts`, que grava NSR em batidas existentes ainda sem numeração.

@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
     ] }];
   },
   experimental: { serverActions: { bodySizeLimit: '6mb' } },
+  ...(process.env.NODE_ENV !== 'production' && {
+    allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? '').split(',').map(origin => origin.trim()).filter(Boolean),
+  }),
 };
 
 export default nextConfig;
