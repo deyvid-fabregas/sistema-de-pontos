@@ -22,16 +22,26 @@ export async function administrationDirectory(actor: Actor, page = 1, search = "
 }
 
 export async function setEntryWindow(actor: Actor, members: number | number[], day: string, window: { entryFrom: string; entryUntil: string } | null) {
-  if (actor.role !== "CEO") return "denied";
+  if (actor.role !== "CEO" && actor.role !== "SUPERVISOR") return "denied";
   const ids = [...new Set(Array.isArray(members) ? members : [members])].sort((a, b) => a - b);
   if (!ids.length || ids.some(id => !Number.isSafeInteger(id) || id < 1)) return "choose-members";
   if (!validDay(day)) return "invalid";
   return db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM \`User\` WHERE id IN (${Prisma.join([...new Set([...ids, actor.id])])}) ORDER BY id FOR UPDATE`;
-    const chief = await tx.user.findFirst({ where: { id: actor.id, active: true, role: "CEO" }, select: { id: true } });
-    if (!chief) return "denied";
-    const eligible = await tx.user.count({ where: { id: { in: ids }, active: true, role: { in: ["EMPLOYEE", "SUPERVISOR"] } } });
-    if (eligible !== ids.length) return "denied";
+    const manager = await tx.user.findFirst({ where: { id: actor.id, active: true, role: actor.role }, select: { role: true } });
+    if (!manager) return "denied";
+    const eligible = await tx.user.findMany({
+      where: { id: { in: ids }, active: true, role: manager.role === "SUPERVISOR" ? "EMPLOYEE" : { in: ["EMPLOYEE", "SUPERVISOR"] } },
+      select: { teamId: true },
+    });
+    if (eligible.length !== ids.length) return "denied";
+    if (manager.role === "SUPERVISOR") {
+      if (eligible.some(person => person.teamId === null)) return "denied";
+      const teamIds = [...new Set(eligible.map(person => person.teamId!))].sort((a, b) => a - b);
+      for (const teamId of teamIds) {
+        if ((await lockTeam(tx, teamId))?.supervisorId !== actor.id) return "denied";
+      }
+    }
     const now = new Date();
     if (day < dayKey(now) || (window && (!validClock(window.entryFrom) || !validClock(window.entryUntil)
       || window.entryFrom > window.entryUntil || (day === dayKey(now) && window.entryUntil < clock(now))))) return "invalid";

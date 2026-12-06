@@ -2,6 +2,8 @@
 
 ## Permissão de entrada fora do horário
 
+Supervisores concedem, editam e revogam janelas individuais ou em lote em **Minha equipe → Autorizações de entrada**. O servidor verifica a conta do supervisor e bloqueia as linhas dos integrantes e das equipes para confirmar a liderança no momento da alteração. A integração confirmou o bloqueio de lotes com funcionário desvinculado, outro supervisor ou pessoa fora do escopo. Passaram build, lint, oito testes unitários, integração MySQL e testes HTTP dos painéis CEO e Minha equipe.
+
 O painel exibe os nomes diretamente em Autorizações de entrada e permite aplicar ou revogar a mesma janela para várias pessoas na data escolhida. A operação valida todo o grupo antes de gravar e mantém a auditoria individual.
 
 No Painel CEO, cada dia com turno de funcionário ou supervisor tem uma autorização de entrada editável com início e limite em horas e minutos. Hoje exibe a janela e o servidor a verifica na transação da batida. A autorização e sua revogação ficam na auditoria.

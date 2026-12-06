@@ -9,7 +9,9 @@ import { clock, dayKey, duration, shortDay, validDay } from "../../../lib/time";
 import { attendanceIssue, historyRange, selectedWeek, timeHistory, weeklyShifts } from "../../../lib/views";
 import { type Plan } from "../../../lib/work";
 import { DayLabel, EmptyState, Heading, Notice, PlanDetails, roleName } from "../../ui";
-import { addAccount, saveGlobalShift, updateActive, updatePeriod, updatePunchPermission } from "./actions";
+import { addAccount, saveGlobalShift, updateActive, updatePeriod } from "./actions";
+import { updatePunchPermission } from "../entry-window-action";
+import { EntryWindows } from "../entry-windows";
 import { PointHistory } from "../../point-history";
 import { TeamManagement } from "./teams";
 
@@ -90,43 +92,7 @@ export default async function Administration({ searchParams }: { searchParams: P
     </section>
     <section id="escalas" className="grid gap-3">
       <h2>Escalas e auditoria</h2>
-      <section id="autorizacoes" className="card grid gap-4">
-        <h3 className="font-display text-xl font-bold">Autorizações de entrada</h3>
-        <form action="/ceo#autorizacoes" className="flex flex-wrap items-end gap-3">
-          <label>Dia da autorização<input type="date" name="dia" defaultValue={day} min={today} required /></label>
-          <button className="secondary">Carregar pessoas do dia</button>
-        </form>
-        <Notice code={query.autorizacao} />
-        <form action={updatePunchPermission} className="grid gap-4">
-          <input type="hidden" name="batch" value="1" /><input type="hidden" name="day" value={day} />
-          <fieldset className="grid gap-1">
-            <legend className="font-bold">Marque as pessoas para {day.split("-").reverse().join("/")}</legend>
-            <div className="max-h-72 overflow-y-auto">
-              {candidates.map(person => {
-                const shift = person.shifts[0];
-                return <label key={person.id} className="check-row">
-                  <input type="checkbox" name="member" value={person.id} disabled={!shift?.start} />
-                  <span>{person.name} · {roleName[person.role]} <span className="small">({person.email})</span>
-                    <span className="small block">{shift?.start ? `Turno ${shift.start}–${shift.end}` : "Sem turno previsto"}
-                      {shift?.entryFrom && ` · Entrada autorizada das ${shift.entryFrom} às ${shift.entryUntil}`}</span>
-                  </span>
-                </label>;
-              })}
-              {!candidates.length && <p>Nenhum funcionário ou supervisor ativo.</p>}
-            </div>
-          </fieldset>
-          {candidates.some(p => p.shifts[0]?.start) ? <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label>Liberar a partir de<input type="time" name="entryFrom" required defaultValue={day === today ? clock(new Date()) : ""} /></label>
-              <label>Permitir até<input type="time" name="entryUntil" required /></label>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button className="button">Salvar para as pessoas marcadas</button>
-              <button className="secondary" name="operation" value="remove" formNoValidate>Restaurar horário normal das marcadas</button>
-            </div>
-          </> : <p className="small">Escolha outro dia ou cadastre um turno para habilitar a seleção.</p>}
-        </form>
-      </section>
+      <EntryWindows base="/ceo" day={day} today={today} candidates={candidates} notice={query.autorizacao} />
       {!selected ? <p className="small">Para consultar o histórico de uma escala individual, use o filtro Pessoa acima.</p> : <>
         <p className="small">Informe pausas como 12:00-13:00, 15:00-15:15. Para marcar folga, deixe os horários e as pausas vazios.</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

@@ -8,9 +8,11 @@ import { saveShift } from "../../actions";
 import { PointHistory } from "../../point-history";
 import { DayLabel, EmptyState, Heading, Notice, PlanDetails, WeekNav } from "../../ui";
 import { createEmployee, linkEmployee, unlinkEmployee } from "./actions";
+import { EntryWindows } from "../entry-windows";
+import { dayKey, validDay } from "../../../lib/time";
 
 export default async function TeamSchedule({ searchParams }: {
-  searchParams: Promise<{ semana?: string; start?: string; end?: string; pauses?: string; pessoa?: string; aviso?: string; inicio?: string; fim?: string }>;
+  searchParams: Promise<{ semana?: string; start?: string; end?: string; pauses?: string; pessoa?: string; aviso?: string; inicio?: string; fim?: string; dia?: string; autorizacao?: string }>;
 }) {
   const user = await requireUser();
   if (user.role !== "SUPERVISOR") redirect("/");
@@ -23,13 +25,22 @@ export default async function TeamSchedule({ searchParams }: {
   const range = historyRange(query.inicio, query.fim);
   const scope = { team: { supervisorId: user.id }, role: { not: "CEO" as const } };
   const roles = new Map<number, Role>(member ? [[member.id, member.role]] : []);
-  const [shifts, history] = await Promise.all([
+  const today = dayKey();
+  const day = query.dia && validDay(query.dia) && query.dia >= today ? query.dia : today;
+  const [shifts, history, candidates] = await Promise.all([
     member ? weeklyShifts(member.id, week, scope) : [],
     timeHistory(member ? [member.id] : [], range.from, range.to, roles, scope),
+    db.user.findMany({
+      where: { active: true, role: "EMPLOYEE", team: { supervisorId: user.id } },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, email: true, role: true,
+        shifts: { where: { day }, select: { start: true, end: true, entryFrom: true, entryUntil: true } } },
+    }),
   ]);
   return <>
     <Heading title="Minha equipe" description="Gerencie funcionários e consulte escalas e batidas das equipes que você supervisiona." />
     <Notice code={query.aviso} />
+    <EntryWindows base="/equipe" today={today} day={day} candidates={candidates} notice={query.autorizacao} />
     {teams.length === 0 && <EmptyState>Nenhuma equipe sob sua supervisão. O CEO pode atribuir uma equipe a você.</EmptyState>}
     {teams.map(team => <section key={team.id} className="card grid gap-4">
       <h2>{team.name}</h2>

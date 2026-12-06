@@ -13,6 +13,8 @@
 
 ## Acesso e segregação
 
+O supervisor também pode conceder, editar e revogar a autorização diária, individualmente ou em lote, para funcionários ativos das equipes que lidera. O servidor confere a liderança e os vínculos atuais ao salvar o lote.
+
 Para funcionários e supervisores, o CEO pode substituir a janela de entrada de um dia com turno previsto. A autorização contém a data, o início e o último minuto permitido em São Paulo. Somente a entrada daquele turno usa essa janela. Alterações e revogações ficam na auditoria. Em outros dias vale a regra normal da escala.
 
 Contas existentes mantêm a senha. Novos cadastros exigem troca no primeiro acesso. A pessoa informa a senha atual e escolhe uma nova de 10 a 128 caracteres. A troca encerra as demais sessões. O supervisor consulta sua própria escala e o CEO a edita.

@@ -92,6 +92,15 @@ async function run() {
     for (const role of ["EMPLOYEE","SUPERVISOR","REVIEWER","CEO"] as const) {
       await db.user.update({where:{id:user.id},data:{role}});
       const session=await loginToToday();
+      if (role === "SUPERVISOR" || role === "CEO") {
+        const path = role === "SUPERVISOR" ? "/equipe" : "/ceo";
+        const panel = await fetch(base + path, session);
+        assert.equal(panel.status, 200);
+        const section = (await panel.text()).match(/<section id="autorizacoes"[\s\S]*?<\/section>/)?.[0];
+        assert.ok(section);
+        assert.ok(section.includes("Autorizações de entrada"));
+        assert.ok(section.includes(path + "#autorizacoes"));
+      }
       assert.match(await loadToday(session),/Batidas do turno/);
       const account=await fetch(base+"/conta",session);
       assert.equal(account.status,200);

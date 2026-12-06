@@ -162,6 +162,24 @@ async function run() {
     assert.equal(await db.shift.count({ where: { ...batchShifts, entryUntil: null } }), 2);
     assert.equal(await setEntryWindow(ceo, batchMembers, today, { entryFrom: "08:00", entryUntil: "23:59" }), "permission-saved");
     assert.equal(await db.shift.count({ where: { ...batchShifts, entryFrom: "08:00", entryUntil: "23:59" } }), 2);
+    const supervisedDay = addDays(today, 1);
+    const colleague = await create("EMPLOYEE", 201);
+    await db.user.update({ where: { id: colleague.id }, data: { teamId: team.id } });
+    const staff = [employee.id, colleague.id];
+    const authorization = { entryFrom: "10:00", entryUntil: "13:00" };
+    for (const userId of staff) {
+      assert.equal(await changeShift(supervisor, userId, supervisedDay, "08:00", "12:00", "", true), "shift");
+    }
+    assert.equal(await setEntryWindow(supervisor, staff, supervisedDay, authorization), "permission-saved");
+    assert.equal(await setEntryWindow(outsider, staff, supervisedDay, null), "denied");
+    assert.equal(await setEntryWindow(supervisor, [...staff, supervisor.id], supervisedDay, null), "denied");
+    await db.user.update({ where: { id: colleague.id }, data: { teamId: null } });
+    assert.equal(await setEntryWindow(supervisor, staff, supervisedDay, null), "denied");
+    const staffShifts = { userId: { in: staff }, day: supervisedDay };
+    assert.equal(await db.shift.count({ where: { ...staffShifts, ...authorization } }), 2);
+    await db.user.update({ where: { id: colleague.id }, data: { teamId: team.id } });
+    assert.equal(await setEntryWindow(supervisor, staff, supervisedDay, null), "permission-saved");
+    assert.equal(await db.shift.count({ where: { ...staffShifts, entryUntil: null } }), 2);
     assert.deepEqual(await recordPunch(employee.id, today, "IN"), { code: "no-shift" });
     assert.deepEqual(await recordPunch(reviewer.id, today, "IN"), { code: "no-shift" });
     if (clock(new Date()) < "23:48") {
