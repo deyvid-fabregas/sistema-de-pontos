@@ -59,8 +59,9 @@ export default async function Summary({ searchParams }: { searchParams: Promise<
                 <td className="whitespace-nowrap">{duration(view.expected)}</td><td className="whitespace-nowrap">{view.actual === null ? "—" : duration(view.actual)}</td>
                 <td><div className="flex flex-wrap gap-1">
                   {incident && <span className="chip chip-danger">{incident}</span>}
+                  {view.pendingAttestation && <span className="chip chip-pending">Atestado em análise</span>}
                   {view.pending > 0 && <span className="chip chip-pending">{view.pending} ajuste(s) pendente(s)</span>}
-                  {!incident && !view.pending && <span className={view.actual === null ? "chip" : "chip chip-success"}>Sem pendências</span>}
+                  {!incident && !view.pending && !view.pendingAttestation && <span className={view.actual === null ? "chip" : "chip chip-success"}>Sem pendências</span>}
                 </div></td></tr>;
             })}</tbody>
           </table>

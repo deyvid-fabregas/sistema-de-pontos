@@ -1,6 +1,9 @@
 import "./test-database";
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { Role } from "@prisma/client";
 import { administrationDirectory, createAccount, setEntryWindow } from "../lib/administration";
 import { createCeo } from "../lib/create-ceo";
@@ -13,7 +16,8 @@ import { locationCheck, coordinates, saveLocation } from "../lib/location";
 import { saveTemplate, applySchedule } from "../lib/bulk";
 import { monthlyReport, csv } from "../lib/reports";
 import { setPeriod } from "../lib/periods";
-import { saveLeave, decideLeave } from "../lib/leaves";
+import { attachmentAccessScope, decisionScope, saveLeave, decideLeave } from "../lib/leaves";
+import { attachmentBytes, withAttachment } from "../lib/attachments";
 import { authenticate, changePassword, digest, setActive } from "../lib/access";
 import { db } from "../lib/db";
 import { hashPassword, matchesPassword } from "../lib/password";
@@ -26,6 +30,9 @@ import { activeDay, parsePlan, plannedTimes, workedMinutes } from "../lib/work";
 async function run() {
   const reference = randomUUID();
   const testIp = "2001:db8:" + reference.replaceAll("-", "").slice(0,24).match(/.{4}/g)!.join(":");
+  const previousUploadDir = process.env.UPLOAD_DIR;
+  const uploadDir = await mkdtemp(path.join(tmpdir(), "ponto-afastamentos-"));
+  process.env.UPLOAD_DIR = uploadDir;
   const ids: number[] = [];
   const teams: number[] = [];
   const password = "Senha de integração";
@@ -64,6 +71,7 @@ async function run() {
     const supervisor = await create("SUPERVISOR", 2);
     const reviewer = await create("REVIEWER", 3);
     const outsider = await create("SUPERVISOR", 4);
+    const otherSupervisor = await create("SUPERVISOR", 6);
     const ceo = await create("CEO", 5);
     const team = await db.team.create({ data: { name: reference, supervisorId: supervisor.id, reviewerId: reviewer.id } });
     teams.push(team.id);
@@ -102,6 +110,111 @@ async function run() {
     const leave = await db.leave.findFirstOrThrow({ where: { userId: employee.id } });
     assert.equal(await decideLeave(outsider, leave.id, "APPROVED"), "denied");
     assert.equal(await decideLeave(supervisor, leave.id, "APPROVED"), "decision");
+
+    const pdf = Buffer.from("%PDF-1.7\natestado");
+    const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    const webp = Buffer.alloc(12);
+    webp.write("RIFF", 0);
+    webp.write("WEBP", 8);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const attestationDay = addDays(today, -4);
+    const ceoApprovalDay = addDays(today, -5);
+    const ceoRejectionDay = addDays(today, -6);
+    const directDay = addDays(today, -7);
+    const reviewerRequestDay = addDays(today, -8);
+    const reviewerOwnDay = addDays(today, -9);
+    for (const day of [attestationDay, ceoApprovalDay, ceoRejectionDay, directDay]) {
+      assert.equal(await changeShift(ceo, employee.id, day, "08:00", "17:00", "12:00-13:00", true), "shift");
+    }
+    const otherTeam = await db.team.create({ data: { name: reference + "-other", supervisorId: otherSupervisor.id, reviewerId: reviewer.id } });
+    teams.push(otherTeam.id);
+
+    const countAttestations = () => db.leave.count({ where: { userId: employee.id, type: "ATESTADO" } });
+    const emptyCount = await countAttestations();
+    assert.equal(await withAttachment(null, key => saveLeave(employee, employee.id, "ATESTADO", attestationDay, attestationDay, "Atestado sem arquivo", key), "attestation"), "attestation-attachment-required");
+    assert.equal(await countAttestations(), emptyCount);
+    assert.equal(await saveLeave(supervisor, employee.id, "ATESTADO", attestationDay, attestationDay, "Direto sem arquivo"), "attestation-attachment-required");
+    assert.equal(await countAttestations(), emptyCount);
+    assert.equal(await saveLeave(ceo, ceo.id, "ATESTADO", today, today, "Atestado próprio", "sem-anexo"), "denied");
+    assert.equal(await countAttestations(), emptyCount);
+
+    const createAttestation = async (actor: { id: number; role: Role }, userId: number, day: string, bytes: Buffer, name: string) =>
+      withAttachment(new File([Uint8Array.from(bytes)], name), key => saveLeave(actor, userId, "ATESTADO", day, day, "Documento médico", key), "attestation");
+    assert.equal(await createAttestation(employee, employee.id, attestationDay, png, "imagem.png"), "invalid-attestation-file");
+    assert.equal(await createAttestation(employee, employee.id, attestationDay, Buffer.from("isto é texto"), "arquivo.jpg"), "invalid-attestation-file");
+    assert.equal(await countAttestations(), emptyCount);
+
+    assert.equal(await createAttestation(employee, employee.id, attestationDay, pdf, "comprovante.bin"), "leave-saved");
+    assert.equal(await createAttestation(employee, employee.id, ceoApprovalDay, jpg, "foto.webp"), "leave-saved");
+    assert.equal(await createAttestation(employee, employee.id, ceoRejectionDay, webp, "imagem.png"), "leave-saved");
+    const pendingAttestation = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: attestationDay } });
+    const pendingJpg = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: ceoApprovalDay } });
+    const pendingWebp = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: ceoRejectionDay } });
+    for (const item of [pendingAttestation, pendingJpg, pendingWebp]) {
+      assert.equal(item.status, "PENDING");
+      assert.ok(item.attachmentKey);
+      assert.deepEqual(await attachmentBytes(item.attachmentKey!), item.id === pendingAttestation.id ? pdf : item.id === pendingJpg.id ? jpg : webp);
+      assert.ok(item.attachmentKey!.endsWith(item.id === pendingAttestation.id ? ".pdf" : item.id === pendingJpg.id ? ".jpg" : ".webp"));
+      assert.equal((await db.leave.count({ where: attachmentAccessScope(employee, item.attachmentKey!) })), 1);
+      assert.equal((await db.leave.count({ where: attachmentAccessScope(supervisor, item.attachmentKey!) })), 1);
+      assert.equal((await db.leave.count({ where: attachmentAccessScope(ceo, item.attachmentKey!) })), 1);
+      assert.equal((await db.leave.count({ where: attachmentAccessScope(outsider, item.attachmentKey!) })), 0);
+      assert.equal((await db.leave.count({ where: attachmentAccessScope(otherSupervisor, item.attachmentKey!) })), 0);
+    }
+    const employeeNotices = await db.notification.findMany({ where: { eventKey: "afastamento-" + pendingAttestation.id } });
+    assert.ok(employeeNotices.some(item => item.userId === supervisor.id));
+    assert.ok(employeeNotices.some(item => item.userId === ceo.id));
+    assert.ok((await db.leave.findMany({
+      where: { OR: [{ userId: ceo.id }, { user: decisionScope(ceo) }], status: "PENDING" },
+    })).some(item => item.id === pendingAttestation.id));
+    assert.ok((await db.leave.findMany({
+      where: { OR: [{ userId: supervisor.id }, { user: decisionScope(supervisor) }], status: "PENDING" },
+    })).some(item => item.id === pendingAttestation.id));
+    const pendingView = (await timeHistory([employee.id], attestationDay, attestationDay, new Map([[employee.id, employee.role]])))(employee.id, attestationDay);
+    assert.equal(pendingView.pendingAttestation, true);
+    assert.equal(pendingView.leave, undefined);
+    assert.equal(pendingView.balance, -480);
+    assert.equal(attendanceIssue("EMPLOYEE", attestationDay, today, pendingView), "Sem batidas");
+
+    assert.equal(await decideLeave(otherSupervisor, pendingAttestation.id, "APPROVED"), "denied");
+    assert.equal(await decideLeave(supervisor, pendingAttestation.id, "APPROVED"), "decision");
+    const approvedView = (await timeHistory([employee.id], attestationDay, attestationDay, new Map([[employee.id, employee.role]])))(employee.id, attestationDay);
+    assert.equal(approvedView.leave?.type, "ATESTADO");
+    assert.equal(approvedView.actual, approvedView.expected);
+    assert.equal(approvedView.balance, 0);
+    assert.equal(attendanceIssue("EMPLOYEE", attestationDay, today, approvedView), "");
+    assert.equal(await decideLeave(ceo, pendingJpg.id, "APPROVED"), "decision");
+    assert.equal(await decideLeave(ceo, pendingWebp.id, "REJECTED"), "decision");
+    const rejectedView = (await timeHistory([employee.id], ceoRejectionDay, ceoRejectionDay, new Map([[employee.id, employee.role]])))(employee.id, ceoRejectionDay);
+    assert.equal(rejectedView.leave, undefined);
+    assert.equal(rejectedView.balance, -480);
+    assert.equal(attendanceIssue("EMPLOYEE", ceoRejectionDay, today, rejectedView), "Sem batidas");
+
+    assert.equal(await createAttestation(supervisor, employee.id, directDay, pdf, "direto.pdf"), "leave-saved");
+    const directAttestation = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: directDay } });
+    assert.equal(directAttestation.status, "APPROVED");
+    assert.ok(directAttestation.attachmentKey?.endsWith(".pdf"));
+    const ceoDirectDay = addDays(today, -10);
+    assert.equal(await createAttestation(ceo, employee.id, ceoDirectDay, webp, "direto-ceo.webp"), "leave-saved");
+    const ceoDirectAttestation = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: ceoDirectDay } });
+    assert.equal(ceoDirectAttestation.status, "APPROVED");
+    assert.ok(ceoDirectAttestation.attachmentKey?.endsWith(".webp"));
+    assert.equal(await createAttestation(supervisor, supervisor.id, reviewerRequestDay, pdf, "supervisor.pdf"), "leave-saved");
+    const supervisorAttestation = await db.leave.findFirstOrThrow({ where: { userId: supervisor.id, type: "ATESTADO", start: reviewerRequestDay } });
+    assert.equal(supervisorAttestation.status, "PENDING");
+    assert.equal((await db.leave.count({ where: attachmentAccessScope(reviewer, supervisorAttestation.attachmentKey!) })), 1);
+    assert.equal((await db.leave.count({ where: attachmentAccessScope(ceo, supervisorAttestation.attachmentKey!) })), 1);
+    assert.equal((await db.leave.count({ where: attachmentAccessScope(employee, supervisorAttestation.attachmentKey!) })), 0);
+    assert.equal(await decideLeave(reviewer, supervisorAttestation.id, "APPROVED"), "decision");
+    assert.equal(await createAttestation(reviewer, reviewer.id, reviewerOwnDay, webp, "revisor.webp"), "leave-saved");
+    const reviewerAttestation = await db.leave.findFirstOrThrow({ where: { userId: reviewer.id, type: "ATESTADO", start: reviewerOwnDay } });
+    assert.equal(reviewerAttestation.status, "PENDING");
+    assert.equal(await decideLeave(ceo, reviewerAttestation.id, "APPROVED"), "decision");
+
+    const rollbackBefore = await readdir(uploadDir);
+    await assert.rejects(withAttachment(new File([Uint8Array.from(pdf)], "falha.pdf"), async () => { throw new Error("Falha de gravação simulada"); }, "attestation"), /Falha de gravação simulada/);
+    assert.deepEqual(await readdir(uploadDir), rollbackBefore);
+
     assert.equal(await requestAdjustment(employee, leaveDay, "IN", "set", leaveDay, "08:00", "Pedido cancelável"), "request");
     const cancel = await db.adjustment.findFirstOrThrow({ where: { userId: employee.id, day: leaveDay } });
     assert.equal(await cancelAdjustment(outsider, cancel.id), "denied");
@@ -236,11 +349,17 @@ async function run() {
     assert.equal(await setPeriod(supervisor, "2098-06", true), "denied");
     // Mês reservado pelo teste. Recusa executar sobre um fechamento já existente.
     assert.equal(await db.periodClose.count({ where: { month: "2098-06" } }), 0);
+    const closedAttestationDay = "2098-06-05";
+    assert.equal(await createAttestation(employee, employee.id, closedAttestationDay, pdf, "periodo.pdf"), "leave-saved");
+    const periodAttestation = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: closedAttestationDay } });
     try {
       assert.equal(await setPeriod(ceo, "2098-06", true), "period-updated");
       assert.equal(await changeShift(ceo, employee.id, "2098-06-05", "08:00", "12:00", ""), "closed");
       assert.equal(await saveLeave(ceo, employee.id, "ABONO", "2098-05-31", "2098-06-01", "Teste entre meses"), "closed");
+      assert.equal(await createAttestation(ceo, employee.id, "2098-06-06", pdf, "atestado-fechado.pdf"), "closed");
+      assert.equal(await decideLeave(ceo, periodAttestation.id, "APPROVED"), "closed");
       assert.equal(await setPeriod(ceo, "2098-06", false), "period-updated");
+      assert.equal(await decideLeave(ceo, periodAttestation.id, "APPROVED"), "decision");
       assert.equal(await changeShift(ceo, employee.id, "2098-06-05", "08:00", "12:00", ""), "shift");
     } finally {
       await db.periodEvent.deleteMany({ where: { month: "2098-06", actorId: ceo.id } });
@@ -393,19 +512,25 @@ async function run() {
     assert.equal(await setActive(ceo.id,mfaUser.id,true),"denied");
     console.log("Integração OK: contas, gestão e transferência de equipes, escopo do histórico, escalas, concorrência e ajustes.");
   } finally {
-    await db.$transaction([
-      db.shiftTemplate.deleteMany({where:{creatorId:{in:ids}}}),
-      db.leave.deleteMany({ where: { userId: { in: ids } } }),
-      db.loginAttempt.deleteMany({ where: { email: { startsWith: reference } } }),
-      db.loginEvent.deleteMany({ where: { email: { startsWith: reference } } }),
-      db.loginLock.deleteMany({ where: { scope: { in: [digest("ip:" + testIp), digest("email:" + reference + "-account@test.example"), digest("email:" + reference + "-1@test.example")] } } }),
-      db.adjustment.deleteMany({ where: { userId: { in: ids } } }),
-      db.punch.deleteMany({ where: { userId: { in: ids } } }),
-      db.shiftEdit.deleteMany({ where: { editorId: { in: ids } } }),
-      db.shift.deleteMany({ where: { userId: { in: ids } } }),
-      db.team.deleteMany({ where: { id: { in: teams } } }),
-      db.user.deleteMany({ where: { id: { in: ids } } }),
-    ]);
+    try {
+      await db.$transaction([
+        db.shiftTemplate.deleteMany({where:{creatorId:{in:ids}}}),
+        db.leave.deleteMany({ where: { userId: { in: ids } } }),
+        db.loginAttempt.deleteMany({ where: { email: { startsWith: reference } } }),
+        db.loginEvent.deleteMany({ where: { email: { startsWith: reference } } }),
+        db.loginLock.deleteMany({ where: { scope: { in: [digest("ip:" + testIp), digest("email:" + reference + "-account@test.example"), digest("email:" + reference + "-1@test.example")] } } }),
+        db.adjustment.deleteMany({ where: { userId: { in: ids } } }),
+        db.punch.deleteMany({ where: { userId: { in: ids } } }),
+        db.shiftEdit.deleteMany({ where: { editorId: { in: ids } } }),
+        db.shift.deleteMany({ where: { userId: { in: ids } } }),
+        db.team.deleteMany({ where: { id: { in: teams } } }),
+        db.user.deleteMany({ where: { id: { in: ids } } }),
+      ]);
+    } finally {
+      if (previousUploadDir === undefined) delete process.env.UPLOAD_DIR;
+      else process.env.UPLOAD_DIR = previousUploadDir;
+      await rm(uploadDir, { recursive: true, force: true });
+    }
   }
 }
 

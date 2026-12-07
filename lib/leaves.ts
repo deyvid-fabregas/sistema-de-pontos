@@ -19,7 +19,9 @@ async function closedRange(tx: Prisma.TransactionClient, from: string, to: strin
 
 export function saveLeave(actor: Actor, userId: number, type: string, start: string, end: string, reason: string, attachmentKey?: string) {
   if (!Object.hasOwn(LeaveType, type) || !validDay(start) || !validDay(end) || start > end || reason.length < 5 || reason.length > 500) return Promise.resolve("invalid");
-  const direct = ["ABONO", "ATESTADO", "AFASTAMENTO"].includes(type);
+  if (type === "ATESTADO" && actor.role === "CEO" && userId === actor.id) return Promise.resolve("denied");
+  if (type === "ATESTADO" && !attachmentKey) return Promise.resolve("attestation-attachment-required");
+  const direct = type === "ABONO" || type === "AFASTAMENTO" || (type === "ATESTADO" && userId !== actor.id);
   return withLockedUser(userId, async tx => {
     const user = await tx.user.findUnique({ where: { id: userId } });
     if (!user?.active) return "denied";
@@ -55,8 +57,12 @@ export async function decideLeave(actor: Actor, id: number, status: string) {
 }
 
 export function decisionScope(actor: Actor): Prisma.UserWhereInput {
-  if (actor.role === "CEO") return {};
+  if (actor.role === "CEO") return { id: { gt: 0 } };
   if (actor.role === "SUPERVISOR") return { role: "EMPLOYEE", team: { supervisorId: actor.id } };
   if (actor.role === "REVIEWER") return { role: "SUPERVISOR", team: { reviewerId: actor.id } };
   return { id: actor.id };
+}
+
+export function attachmentAccessScope(actor: Actor, key: string) {
+  return { attachmentKey: key, OR: [{ userId: actor.id }, { user: decisionScope(actor) }] };
 }

@@ -42,6 +42,6 @@ export async function Balances({ people, week, scope, selectedMonth }: { selecte
       <h3 className="mt-3 font-semibold">Totais das semanas no mês</h3>
       {[...(weeksByPerson.get(person.id) ?? [])].map(([monday,total])=><p key={monday} className="small">Semana de {monday} · {duration(total)}</p>)}
       <h3 className="mt-3 font-semibold">Detalhes da semana selecionada</h3>
-      {days.map((day,i) => <p key={week[i]} className="small">{week[i]} · {day.outsideShift && person.role !== "CEO" ? "Entrada fora do turno" : `Atraso ${duration(day.late)}`} · Extra {duration(day.extra)} · Saldo {duration(person.role === "CEO" && !day.events.size ? 0 : day.balance)} {day.leave && "· Abonado"}</p>)}
+      {days.map((day,i) => <p key={week[i]} className="small">{week[i]} · {day.outsideShift && person.role !== "CEO" ? "Entrada fora do turno" : `Atraso ${duration(day.late)}`} · Extra {duration(day.extra)} · Saldo {duration(person.role === "CEO" && !day.events.size ? 0 : day.balance)} {day.leave && "· Abonado"}{day.pendingAttestation && <span className="chip chip-pending ml-2">Atestado em análise</span>}</p>)}
     </details>; })}</section>;
 }

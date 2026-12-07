@@ -33,6 +33,9 @@ const notices: Record<string, string> = {
   "too-old": "O prazo para solicitar ajuste terminou.",
   "decision-reason": "Informe um motivo de recusa de 5 a 500 caracteres.",
   "invalid-file": "Envie um PDF, JPG ou PNG com até 5 MB.",
+  "invalid-attestation-file": "O documento do atestado deve ser PDF, JPG ou WEBP com até 5 MB.",
+  "attestation-attachment-required": "Anexe o documento do atestado.",
+  "ceo-no-approver": "O CEO não pode solicitar atestado para si porque não há aprovador para esse pedido.",
   "leave-saved": "Afastamento registrado.",
   cancelled: "Pedido cancelado.",
   "team-created": "Equipe criada.",
@@ -61,7 +64,7 @@ export function Notice({ code }: { code?: string }) {
     return <p role="alert" className="warning">Confira a escala · {code.slice(9).split("-").map(key => labels[key]).filter(Boolean).join(", ")}. Confirme “Salvar mesmo assim” para registrar.</p>;
   }
   if (typeof code !== "string" || !Object.hasOwn(notices, code)) return null;
-  const success = ["team-created", "team-supervisor", "team-member", "account", "punch", "shift", "request", "decision"].includes(code);
+  const success = ["team-created", "team-supervisor", "team-member", "account", "punch", "shift", "request", "decision", "leave-saved"].includes(code);
   const Icon = success ? CircleCheck : CircleAlert;
   return <p role="status" className={success ? "warning border-emerald-200 bg-emerald-50 text-emerald-900" : "warning"}>
     <Icon size={18} aria-hidden />{notices[code]}

@@ -6,6 +6,7 @@ import { withAttachment } from "../../../lib/attachments";
 import { decideLeave, decisionScope, saveLeave } from "../../../lib/leaves";
 import { dayKey } from "../../../lib/time";
 import { AdjustmentStatus, Heading, Notice } from "../../ui";
+import { LeaveTypeControl } from "./leave-type-control";
 
 const types = { FOLGA: "Folga", FERIAS: "Férias", ABONO: "Abono", ATESTADO: "Atestado", AFASTAMENTO: "Afastamento" };
 async function save(data: FormData) {
@@ -14,8 +15,10 @@ async function save(data: FormData) {
   const text = (key: string) => String(data.get(key) ?? "").trim();
   const id = Number(text("person"));
   if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) redirect("/afastamentos?aviso=invalid");
-  const code = await withAttachment(data.get("attachment"), key => saveLeave(actor, id, text("type"), text("start"), text("end"), text("reason"), key));
-  redirect("/afastamentos?aviso=" + code);
+  const type = text("type");
+  const code = await withAttachment(data.get("attachment"), key => saveLeave(actor, id, type, text("start"), text("end"), text("reason"), key), type === "ATESTADO" ? "attestation" : "general");
+  const notice = code === "denied" && actor.role === "CEO" && id === actor.id && type === "ATESTADO" ? "ceo-no-approver" : code;
+  redirect("/afastamentos?aviso=" + notice);
 }
 async function decide(data: FormData) {
   "use server";
@@ -33,15 +36,17 @@ export default async function Leaves({ searchParams }: { searchParams: Promise<{
   const page=Math.min(100000,Math.max(1,Math.trunc(Number(query.pagina)||1)));
   const people = manager ? await db.user.findMany({ where: { active: true, ...(actor.role === "CEO" ? {} : { team: { supervisorId: actor.id }, id: { not: actor.id } }) }, select: { id: true, name: true }, orderBy: { name: "asc" } }) : [];
   const rows = await db.leave.findMany({ where: { OR: [{ userId: actor.id }, { user: scope }] }, include: { user: { select: { name: true } } }, orderBy: { id: "desc" },skip:(page-1)*30,take:31 });
-  return <><Heading title="Afastamentos" description="Solicite folga ou férias e acompanhe a decisão." /><Notice code={(await searchParams).aviso} />
+  return <><Heading title="Afastamentos" description="Solicite folga, férias ou atestado e acompanhe a decisão." /><Notice code={query.aviso} />
     {[false, ...(manager ? [true] : [])].map(direct => <form key={String(direct)} action={save} className="card grid gap-3 sm:grid-cols-2"><h2>{direct ? "Lançamento direto" : "Meu pedido"}</h2>
       {direct ? <label>Pessoa<select name="person" required>{people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label> : <input type="hidden" name="person" value={actor.id} />}
-      <label>Tipo<select name="type">{Object.entries(types).filter(([key]) => direct !== ["FOLGA","FERIAS"].includes(key)).map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <LeaveTypeControl options={Object.entries(types)
+        .filter(([key]) => direct ? !["FOLGA", "FERIAS"].includes(key) : ["FOLGA", "FERIAS", "ATESTADO"].includes(key))
+        .map(([value, label]) => ({ value, label }))} />
       <label>Início<input type="date" name="start" defaultValue={dayKey()} required /></label><label>Fim<input type="date" name="end" defaultValue={dayKey()} required /></label>
-      <label>Motivo<textarea name="reason" minLength={5} maxLength={500} required /></label><label>Anexo opcional (até 5 MB)<input type="file" name="attachment" accept=".jpg,.jpeg,.pdf,.png" /></label>
+      <label>Motivo<textarea name="reason" minLength={5} maxLength={500} required /></label>
       <button className="button">{direct ? "Registrar afastamento" : "Enviar pedido"}</button></form>)}
     <div className="flex gap-2">{page>1 && <Link className="secondary" href={"?pagina="+(page-1)}>Anterior</Link>}{rows.length>30 && <Link className="secondary" href={"?pagina="+(page+1)}>Próxima</Link>}</div>
-    {rows.slice(0,30).map(row => <article key={row.id} className="card grid gap-2"><h2>{row.user.name} · {types[row.type]}</h2><p>{row.start} a {row.end} · {row.reason}</p><AdjustmentStatus status={row.status} />
+    {rows.slice(0,30).map(row => <article key={row.id} className="card grid gap-2"><h2>{row.user.name} · {types[row.type]}</h2><p>Período: {row.start} a {row.end} · {row.reason}</p><p className="flex items-center gap-2">Status <AdjustmentStatus status={row.status} /></p>
       {row.attachmentKey && <a className="secondary" href={"/anexos/" + row.attachmentKey}>Baixar anexo</a>}
       {row.status === "PENDING" && row.userId !== actor.id && <form action={decide} className="flex gap-2"><input type="hidden" name="id" value={row.id} /><button name="status" value="APPROVED" className="button">Aprovar</button><button name="status" value="REJECTED" className="secondary">Recusar</button></form>}
     </article>)}</>;

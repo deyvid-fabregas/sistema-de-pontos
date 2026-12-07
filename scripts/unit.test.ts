@@ -7,6 +7,7 @@ import { canReview } from "../lib/service";
 import { attendanceTiming, dailyBalance, delayMinutes } from "../lib/payroll";
 import { isClosed } from "../lib/periods";
 import { base32, matchingStep, totpAt } from "../lib/totp";
+import { detectAttachmentFormat } from "../lib/attachments";
 
 test("datas civis em São Paulo e virada de semana",()=>{
   assert.equal(dayKey(new Date("2026-01-01T02:59:00Z")),"2025-12-31");
@@ -54,6 +55,17 @@ test("vetor RFC 6238 SHA-1 e bloqueio de reuso da janela",()=>{
   assert.equal(totpAt(secret,1,8),"94287082");
   assert.equal(matchingStep(secret,"287082",null,59000),1);
   assert.equal(matchingStep(secret,"287082",1,59000),null);
+});
+
+test("anexos são reconhecidos pela assinatura do conteúdo", () => {
+  const webp = Buffer.alloc(12);
+  webp.write("RIFF", 0);
+  webp.write("WEBP", 8);
+  assert.equal(detectAttachmentFormat(Buffer.from("%PDF-1.7")), "pdf");
+  assert.equal(detectAttachmentFormat(Buffer.from([0xff, 0xd8, 0xff, 0xd9])), "jpg");
+  assert.equal(detectAttachmentFormat(webp), "webp");
+  assert.equal(detectAttachmentFormat(Buffer.from("texto com extensão .jpg")), null);
+  assert.equal(detectAttachmentFormat(Buffer.from("RIFFxxxxWAVE")), null);
 });
 
 test("precisão e distância têm avaliações independentes nos dois modos", () => {

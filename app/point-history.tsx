@@ -14,13 +14,14 @@ export function PointHistory({ people, range, history }: {
     <h2>Histórico e pedidos de ajuste</h2>
     {people.map(person => {
       const activity = days.map(day => ({ day, ...history(person.id, day) }))
-        .filter(view => view.originals.length > 0 || view.adjustments.length > 0);
+        .filter(view => view.originals.length > 0 || view.adjustments.length > 0 || view.pendingAttestation);
       return <details key={person.id} className="card" open={people.length === 1}>
         <summary className="font-semibold">{person.name}</summary>
         {!activity.length && <div className="mt-3"><EmptyState>Nenhum registro neste período.</EmptyState></div>}
         <div className="mt-3 grid gap-4">
           {activity.map(view => <article key={view.day} className="grid gap-3 border-t border-line pt-3">
             <h3 className="font-bold"><DayLabel day={view.day} /></h3>
+            {view.pendingAttestation && <span className="chip chip-pending w-fit">Atestado em análise</span>}
             <div className="grid gap-3 sm:grid-cols-2">
               <div><h4 className="font-semibold">Batidas originais</h4><Events day={view.day} events={new Map(view.originals.map(item => [item.slot, item.at]))} /></div>
               <div><h4 className="font-semibold">Batidas consideradas</h4><Events day={view.day} events={view.events} /></div>

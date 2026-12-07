@@ -149,8 +149,9 @@ export default async function Administration({ searchParams }: { searchParams: P
                 <td className="whitespace-nowrap">{view.plan?.start ? duration(view.expected) : "—"}</td>
                 <td className="whitespace-nowrap">{view.actual === null ? "—" : duration(view.actual)}</td>
                 <td><div className="flex flex-wrap gap-1">{issue && <span className="chip chip-danger">{issue}</span>}
+                  {view.pendingAttestation && <span className="chip chip-pending">Atestado em análise</span>}
                   {view.pending > 0 && <span className="chip chip-pending">{view.pending} ajuste(s) pendente(s)</span>}
-                  {!issue && view.pending === 0 && <span className={view.actual === null ? "chip" : "chip chip-success"}>Sem pendências</span>}</div></td>
+                  {!issue && view.pending === 0 && !view.pendingAttestation && <span className={view.actual === null ? "chip" : "chip chip-success"}>Sem pendências</span>}</div></td>
               </tr>;
             })}</tbody>
           </table>

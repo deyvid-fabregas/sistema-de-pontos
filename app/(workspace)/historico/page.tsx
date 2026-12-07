@@ -26,8 +26,10 @@ export default async function History({ searchParams }: { searchParams: Promise<
     <div className="grid gap-3">
       {days.map(day => {
         const view = data(user.id, day);
-        return <details key={day} className="card" open={day === to || view.originals.length > 0 || view.adjustments.length > 0}>
-          <summary className="font-bold"><DayLabel day={day} /> <span className="small ml-2">{view.events.size} batidas{view.pending ? ` · ${view.pending} pendente(s)` : ""}</span></summary>
+        return <details key={day} className="card" open={day === to || view.originals.length > 0 || view.adjustments.length > 0 || view.pendingAttestation}>
+          <summary className="flex flex-wrap items-center gap-2 font-bold"><DayLabel day={day} /> <span className="small">{view.events.size} batidas{view.pending ? ` · ${view.pending} pendente(s)` : ""}</span>
+            {view.pendingAttestation && <span className="chip chip-pending">Atestado em análise</span>}
+          </summary>
           <div className="mt-4 grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <section className="grid content-start gap-2"><h3 className="font-semibold">Batidas originais</h3><Events day={day} events={new Map(view.originals.map(item => [item.slot, item.at]))} /></section>

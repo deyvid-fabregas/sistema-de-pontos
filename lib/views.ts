@@ -57,7 +57,13 @@ export async function timeHistory(userIds: number[], from: string, to: string, r
       where, include: { decidedBy: { select: { name: true } } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
-    db.leave.findMany({ where: { userId: { in: userIds }, user: scope, status: "APPROVED", start: { lte: to }, end: { gte: from } }, select: { userId: true, start: true, end: true, type: true } }),
+    db.leave.findMany({
+      where: {
+        userId: { in: userIds }, user: scope, start: { lte: to }, end: { gte: from },
+        OR: [{ status: "APPROVED" }, { status: "PENDING", type: "ATESTADO" }],
+      },
+      select: { userId: true, start: true, end: true, type: true, status: true },
+    }),
   ]);
   const byShift = indexByPersonAndDay(shifts);
   const byPunch = indexByPersonAndDay(punches);
@@ -70,7 +76,8 @@ export async function timeHistory(userIds: number[], from: string, to: string, r
     const events = effective(originals, adjustments);
     const schedule = plannedTimes(day, plan);
     const expected = schedule?.worked ?? 0;
-    const leave = leaves.find(row => row.userId === userId && row.start <= day && row.end >= day);
+    const leave = leaves.find(row => row.userId === userId && row.status === "APPROVED" && row.start <= day && row.end >= day);
+    const pendingAttestation = leaves.some(row => row.userId === userId && row.status === "PENDING" && row.type === "ATESTADO" && row.start <= day && row.end >= day);
     const actual = leave ? expected : workedMinutes(events);
     const entered = events.get("IN");
     const role = roles.get(userId);
@@ -79,7 +86,7 @@ export async function timeHistory(userIds: number[], from: string, to: string, r
       : attendanceTiming(role, entered, schedule?.start, schedule?.end, nonNegativeSetting(process.env.LATE_TOLERANCE_MINUTES, 0));
     const balance = dailyBalance(actual, expected, events.size > 0, day < dayKey());
     return {
-      plan, originals, adjustments, events, expected, actual, leave, late, outsideShift, balance, extra: Math.max(0, balance), pending: adjustments.filter(request => request.status === "PENDING").length,
+      plan, originals, adjustments, events, expected, actual, leave, pendingAttestation, late, outsideShift, balance, extra: Math.max(0, balance), pending: adjustments.filter(request => request.status === "PENDING").length,
     };
   };
 }
