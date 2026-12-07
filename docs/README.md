@@ -83,7 +83,7 @@ No **Painel CEO → Escalas e auditoria → Autorizações de entrada**, escolha
 
 Em **Minha conta**, altere a senha. Para desativar ou reativar uma conta, selecione a pessoa nos filtros do **Painel CEO**. Use `npm run sessions:cleanup` para remover sessões vencidas. Ative `TRUST_PROXY_IP=true` somente se a aplicação aceitar conexões exclusivamente de um proxy que sobrescreve X-Real-IP com o endereço do cliente. Sem IP confiável, o limite é aplicado somente por e-mail.
 
-O painel CEO fecha e reabre meses. Em **Afastamentos**, solicite folga, férias ou atestado e acompanhe a aprovação. O atestado exige anexo PDF, JPG ou WEBP de até 5 MB. As variáveis `ADJUSTMENT_MAX_DAYS` (30) e `LATE_TOLERANCE_MINUTES` (0) controlam o prazo e o indicador de atraso. Configure `UPLOAD_DIR` em diretório privado persistente fora da pasta pública e inclua-o no backup.
+O painel CEO fecha e reabre meses. Em **Afastamentos**, solicite folga, férias ou atestado e acompanhe a aprovação. O atestado exige anexo PDF, JPG, PNG ou WEBP de até 5 MB. As variáveis `ADJUSTMENT_MAX_DAYS` (30) e `LATE_TOLERANCE_MINUTES` (0) controlam o prazo e o indicador de atraso. Configure `UPLOAD_DIR` em diretório privado persistente fora da pasta pública e inclua-o no backup.
 
 Configure `COMPANY_NAME` e `COMPANY_CNPJ` antes de registrar batidas. Use **Hoje** ou **Histórico** para imprimir um comprovante e **Espelho mensal** para baixar o CSV ou imprimir por pessoa ou equipe. Em **Painel CEO**, consulte as operações auditadas e os acessos. Use `npm run db:seed` exclusivamente em banco de demonstração, nunca em banco real. Ele executa `scripts/number-demo-punches.ts`, que grava NSR em batidas existentes ainda sem numeração.
 

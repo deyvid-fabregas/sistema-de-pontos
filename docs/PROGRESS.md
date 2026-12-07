@@ -4,9 +4,9 @@
 
 Funcionários, supervisores e responsáveis por ajustes podem solicitar atestado para si; o CEO não pode solicitar para si por não ter aprovador. Pedidos próprios ficam pendentes, e lançamentos de supervisor ou CEO para outra pessoa continuam diretos e aprovados. A decisão segue a equipe atual e inclui o CEO, com notificações aos responsáveis. A lista do CEO também inclui pedidos pendentes.
 
-Todos os atestados exigem PDF, JPG ou WEBP de até 5 MB, validados pela assinatura do conteúdo. Anexos gerais continuam aceitando PDF, JPG e PNG. A rota de download agora reconhece WEBP e preserva o escopo do dono, supervisor, revisor e CEO. Dias aprovados creditam as horas previstas; pedidos pendentes exibem “Atestado em análise” sem abonar, e recusas continuam como falta.
+Todos os atestados exigem PDF, JPG, PNG ou WEBP de até 5 MB, validados pela assinatura do conteúdo. Anexos gerais continuam aceitando PDF, JPG e PNG. A rota de download reconhece WEBP e PNG e preserva o escopo do dono, supervisor, revisor e CEO. Dias aprovados creditam as horas previstas; pedidos pendentes exibem “Atestado em análise” sem abonar, e recusas continuam como falta.
 
-Os testes cobrem ausência de anexo, PNG, conteúdo incompatível com a extensão, os três formatos aceitos, aprovação e recusa por supervisor/CEO/revisor, notificações, escopo de download e remoção do arquivo quando a gravação falha. Não houve alteração de schema nem inclusão de dependências.
+Os testes cobrem ausência de anexo, formatos proibidos, conteúdo incompatível com a extensão, os quatro formatos aceitos, aprovação e recusa por supervisor/CEO/revisor, notificações, escopo de download e remoção do arquivo quando a gravação falha. Não houve alteração de schema nem inclusão de dependências.
 
 Passaram `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:unit` (9 testes), `npm run test:integration` em banco descartável `_test` e `npm run test:http`. Não foi feita validação visual manual no navegador.
 

@@ -63,9 +63,13 @@ test("anexos são reconhecidos pela assinatura do conteúdo", () => {
   webp.write("WEBP", 8);
   assert.equal(detectAttachmentFormat(Buffer.from("%PDF-1.7")), "pdf");
   assert.equal(detectAttachmentFormat(Buffer.from([0xff, 0xd8, 0xff, 0xd9])), "jpg");
+  assert.equal(detectAttachmentFormat(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "png");
   assert.equal(detectAttachmentFormat(webp), "webp");
   assert.equal(detectAttachmentFormat(Buffer.from("texto com extensão .jpg")), null);
+  assert.equal(detectAttachmentFormat(Buffer.from("texto com extensão .png")), null);
   assert.equal(detectAttachmentFormat(Buffer.from("RIFFxxxxWAVE")), null);
+  assert.equal(detectAttachmentFormat(Buffer.from("GIF89a")), null);
+  assert.equal(detectAttachmentFormat(Buffer.from("arquivo DOCX")), null);
 });
 
 test("precisão e distância têm avaliações independentes nos dois modos", () => {

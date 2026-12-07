@@ -121,9 +121,10 @@ async function run() {
     const ceoApprovalDay = addDays(today, -5);
     const ceoRejectionDay = addDays(today, -6);
     const directDay = addDays(today, -7);
+    const pngApprovalDay = addDays(today, -10);
     const reviewerRequestDay = addDays(today, -8);
     const reviewerOwnDay = addDays(today, -9);
-    for (const day of [attestationDay, ceoApprovalDay, ceoRejectionDay, directDay]) {
+    for (const day of [attestationDay, ceoApprovalDay, ceoRejectionDay, directDay, pngApprovalDay]) {
       assert.equal(await changeShift(ceo, employee.id, day, "08:00", "17:00", "12:00-13:00", true), "shift");
     }
     const otherTeam = await db.team.create({ data: { name: reference + "-other", supervisorId: otherSupervisor.id, reviewerId: reviewer.id } });
@@ -140,21 +141,31 @@ async function run() {
 
     const createAttestation = async (actor: { id: number; role: Role }, userId: number, day: string, bytes: Buffer, name: string) =>
       withAttachment(new File([Uint8Array.from(bytes)], name), key => saveLeave(actor, userId, "ATESTADO", day, day, "Documento médico", key), "attestation");
-    assert.equal(await createAttestation(employee, employee.id, attestationDay, png, "imagem.png"), "invalid-attestation-file");
+    for (const [fileName, bytes] of [
+      ["arquivo.png", Buffer.from("isto não é PNG")],
+      ["arquivo.jpg", Buffer.from("isto não é JPEG")],
+      ["arquivo.gif", Buffer.from("GIF89a texto")],
+      ["arquivo.txt", Buffer.from("texto sem imagem")],
+      ["arquivo.docx", Buffer.from("documento sem imagem")],
+    ] as const) {
+      assert.equal(await createAttestation(employee, employee.id, attestationDay, bytes, fileName), "invalid-attestation-file");
+    }
     assert.equal(await createAttestation(employee, employee.id, attestationDay, Buffer.from("isto é texto"), "arquivo.jpg"), "invalid-attestation-file");
     assert.equal(await countAttestations(), emptyCount);
 
     assert.equal(await createAttestation(employee, employee.id, attestationDay, pdf, "comprovante.bin"), "leave-saved");
     assert.equal(await createAttestation(employee, employee.id, ceoApprovalDay, jpg, "foto.webp"), "leave-saved");
     assert.equal(await createAttestation(employee, employee.id, ceoRejectionDay, webp, "imagem.png"), "leave-saved");
+    assert.equal(await createAttestation(employee, employee.id, pngApprovalDay, png, "atestado.png"), "leave-saved");
     const pendingAttestation = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: attestationDay } });
     const pendingJpg = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: ceoApprovalDay } });
     const pendingWebp = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: ceoRejectionDay } });
-    for (const item of [pendingAttestation, pendingJpg, pendingWebp]) {
+    const pendingPng = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: pngApprovalDay } });
+    for (const item of [pendingAttestation, pendingJpg, pendingWebp, pendingPng]) {
       assert.equal(item.status, "PENDING");
       assert.ok(item.attachmentKey);
-      assert.deepEqual(await attachmentBytes(item.attachmentKey!), item.id === pendingAttestation.id ? pdf : item.id === pendingJpg.id ? jpg : webp);
-      assert.ok(item.attachmentKey!.endsWith(item.id === pendingAttestation.id ? ".pdf" : item.id === pendingJpg.id ? ".jpg" : ".webp"));
+      assert.deepEqual(await attachmentBytes(item.attachmentKey!), item.id === pendingAttestation.id ? pdf : item.id === pendingJpg.id ? jpg : item.id === pendingPng.id ? png : webp);
+      assert.ok(item.attachmentKey!.endsWith(item.id === pendingAttestation.id ? ".pdf" : item.id === pendingJpg.id ? ".jpg" : item.id === pendingPng.id ? ".png" : ".webp"));
       assert.equal((await db.leave.count({ where: attachmentAccessScope(employee, item.attachmentKey!) })), 1);
       assert.equal((await db.leave.count({ where: attachmentAccessScope(supervisor, item.attachmentKey!) })), 1);
       assert.equal((await db.leave.count({ where: attachmentAccessScope(ceo, item.attachmentKey!) })), 1);
@@ -184,6 +195,7 @@ async function run() {
     assert.equal(approvedView.balance, 0);
     assert.equal(attendanceIssue("EMPLOYEE", attestationDay, today, approvedView), "");
     assert.equal(await decideLeave(ceo, pendingJpg.id, "APPROVED"), "decision");
+    assert.equal(await decideLeave(ceo, pendingPng.id, "APPROVED"), "decision");
     assert.equal(await decideLeave(ceo, pendingWebp.id, "REJECTED"), "decision");
     const rejectedView = (await timeHistory([employee.id], ceoRejectionDay, ceoRejectionDay, new Map([[employee.id, employee.role]])))(employee.id, ceoRejectionDay);
     assert.equal(rejectedView.leave, undefined);
@@ -194,7 +206,7 @@ async function run() {
     const directAttestation = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: directDay } });
     assert.equal(directAttestation.status, "APPROVED");
     assert.ok(directAttestation.attachmentKey?.endsWith(".pdf"));
-    const ceoDirectDay = addDays(today, -10);
+    const ceoDirectDay = addDays(today, -11);
     assert.equal(await createAttestation(ceo, employee.id, ceoDirectDay, webp, "direto-ceo.webp"), "leave-saved");
     const ceoDirectAttestation = await db.leave.findFirstOrThrow({ where: { userId: employee.id, type: "ATESTADO", start: ceoDirectDay } });
     assert.equal(ceoDirectAttestation.status, "APPROVED");

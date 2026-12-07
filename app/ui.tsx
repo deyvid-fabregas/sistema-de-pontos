@@ -33,7 +33,7 @@ const notices: Record<string, string> = {
   "too-old": "O prazo para solicitar ajuste terminou.",
   "decision-reason": "Informe um motivo de recusa de 5 a 500 caracteres.",
   "invalid-file": "Envie um PDF, JPG ou PNG com até 5 MB.",
-  "invalid-attestation-file": "O documento do atestado deve ser PDF, JPG ou WEBP com até 5 MB.",
+  "invalid-attestation-file": "O documento do atestado deve ser PDF, JPG, PNG ou WEBP com até 5 MB.",
   "attestation-attachment-required": "Anexe o documento do atestado.",
   "ceo-no-approver": "O CEO não pode solicitar atestado para si porque não há aprovador para esse pedido.",
   "leave-saved": "Afastamento registrado.",

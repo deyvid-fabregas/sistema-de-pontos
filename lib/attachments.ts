@@ -28,7 +28,7 @@ export async function withAttachment(file: FormDataEntryValue | null, save: (key
   if (typeof file === "string" || file.size > 5 * 1024 * 1024) return invalidCode;
   const bytes = Buffer.from(await file.arrayBuffer());
   const ext = detectAttachmentFormat(bytes);
-  const allowed = purpose === "attestation" ? ["pdf", "jpg", "webp"] : ["pdf", "jpg", "png"];
+  const allowed = purpose === "attestation" ? ["pdf", "jpg", "png", "webp"] : ["pdf", "jpg", "png"];
   if (!ext || !allowed.includes(ext)) return invalidCode;
   const key = randomUUID() + "." + ext;
   await mkdir(directory(), { recursive: true, mode: 0o700 });

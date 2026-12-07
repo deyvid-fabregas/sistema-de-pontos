@@ -13,10 +13,10 @@ export function LeaveTypeControl({ options }: { options: Option[] }) {
       {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select></label>
     <label>{attestation
-      ? "Documento do atestado (obrigatório) - PDF, JPG ou WEBP, até 5 MB"
+      ? "Documento do atestado (obrigatório) - PDF, JPG, PNG ou WEBP, até 5 MB"
       : "Anexo opcional (até 5 MB)"}
       <input type="file" name="attachment" required={attestation}
-        accept={attestation ? ".pdf,.jpg,.jpeg,.webp" : ".jpg,.jpeg,.pdf,.png"} />
+        accept={attestation ? ".pdf,.jpg,.jpeg,.png,.webp" : ".jpg,.jpeg,.pdf,.png"} />
     </label>
   </>;
 }
