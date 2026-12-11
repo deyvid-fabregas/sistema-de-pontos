@@ -91,3 +91,4 @@ As duas migrações foram aplicadas no MySQL descartável `ponto_test`. Passaram
 
 - 11/12/2026 — Apresentação local verificada com o MySQL nativo do Windows. O health check retornou 200 e a conta CEO de demonstração abriu Hoje e Painel CEO por HTTP.
 - 11/12/2026 — A escala dos dois funcionários ativos foi aplicada pelo painel de gestão de 11/12/2026 a 31/01/2027. Conferidos 36 turnos por pessoa, de segunda a sexta, das 08h às 17h com intervalo das 12h às 13h.
+- Localização obrigatória por batida de funcionário, com coordenadas, precisão estimada e link de mapa no histórico de gestão e no comprovante. TypeScript, lint, nove testes unitários e integração passaram. Hoje, Minha equipe e Painel CEO responderam por HTTP autenticado. GPS físico não testado.

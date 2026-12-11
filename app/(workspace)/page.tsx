@@ -5,9 +5,8 @@ import { db } from "../../lib/db";
 import { entryRestriction, todayState } from "../../lib/service";
 import { dayKey, shortDay, validClock, zone } from "../../lib/time";
 import { actionLabel } from "../../lib/work";
-import { punch } from "../actions";
 import { Events, Notice, PlanDetails, roleName } from "../ui";
-import { LocationFields } from "../location-fields";
+import { PunchForm } from "../location-fields";
 import { LiveClock } from "./live-clock";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "full", timeZone: zone });
@@ -58,11 +57,9 @@ export default async function Today({ searchParams }: { searchParams: Promise<{ 
           <span>Entrada disponível a partir das <strong className="tabular-nums">{release}</strong>.</span>
         </div>}
         {restriction?.code === "window-ended" ? <p>O horário autorizado para a entrada terminou.</p> : restriction?.code === "late" ? <p>O turno terminou. Solicite um ajuste no histórico.</p> : restriction?.code === "no-shift" ? <p className="flex gap-2 text-sm text-slate-200"><LockKeyhole size={18} className="shrink-0" aria-hidden />A entrada exige um turno previsto para hoje.</p>
-          : state.next && !state.alreadyRecorded ? <form action={punch}>
-          <input type="hidden" name="day" value={state.day} /><input type="hidden" name="slot" value={state.next} />
-          <LocationFields />
-          <button className={actionStyle + " punch-button"}><ActionIcon size={22} aria-hidden />{actionLabel(state.next)}</button>
-        </form> : <p className="flex gap-2 text-sm text-slate-200">
+          : state.next && !state.alreadyRecorded ? <PunchForm key={state.day + state.next} day={state.day} slot={state.next} required={user.role === "EMPLOYEE"} className={actionStyle + " punch-button"}>
+          <ActionIcon size={22} aria-hidden />{actionLabel(state.next)}
+        </PunchForm> : <p className="flex gap-2 text-sm text-slate-200">
           {state.alreadyRecorded ? <History size={18} className="shrink-0" aria-hidden /> : <CircleCheck size={18} className="shrink-0 text-emerald-300" aria-hidden />}
           {state.alreadyRecorded ? "Uma correção alterou esta sequência. Consulte o histórico para solicitar outro ajuste." : "Jornada encerrada."}
         </p>}

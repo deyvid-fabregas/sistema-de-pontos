@@ -100,6 +100,7 @@ async function run() {
     assert.equal((await db.punch.findFirstOrThrow({ where: { userId: punchUser.id } })).locationStatus, "IP indisponível");
     await db.team.update({ where: { id: team.id }, data: { allowedIps: null } });
     const today = dayKey();
+    const gps = { latitude: -23.55, longitude: -46.63, accuracy: 8 };
     const past = addDays(today, -2);
     assert.deepEqual(entryRestriction("EMPLOYEE", today, overnight, localInstant(addDays(today, 1), "06:01")!), { code: "late" });
     assert.equal(await changeShift(supervisor, employee.id, past, "08:00", "17:00", ""), "retroactive");
@@ -276,7 +277,8 @@ async function run() {
       assert.equal(entryRestriction(role, today, limited, new Date(+localInstant(today, "13:00")! + 59999)), null);
       assert.deepEqual(entryRestriction(role, today, limited, localInstant(today, "13:01")!), { code: "window-ended" });
       assert.deepEqual(entryRestriction(role, today, limited, localInstant(addDays(today, 1), "10:00")!), { code: "window-ended" });
-      assert.equal(await recordPunch(target.id, today, "IN"), "punch");
+      if (role === "EMPLOYEE") assert.equal(await recordPunch(target.id, today, "IN"), "location-required");
+      assert.equal(await recordPunch(target.id, today, "IN", role === "EMPLOYEE" ? gps : null), "punch");
       assert.equal(await recordPunch(target.id, today, "IN"), "stale");
     }
     assert.equal(await setEntryWindow(ceo, reviewer.id, today, null), "denied");
@@ -378,9 +380,14 @@ async function run() {
       await db.periodClose.deleteMany({ where: { month: "2098-06", closedById: ceo.id } });
     }
     assert.equal(await recordPunch(employee.id, today, "OUT"), "stale");
-    const concurrent = await Promise.all([recordPunch(employee.id, today, "IN"), recordPunch(employee.id, today, "IN")]);
+    const concurrent = await Promise.all([recordPunch(employee.id, today, "IN", gps), recordPunch(employee.id, today, "IN", gps)]);
     assert.deepEqual(concurrent.sort(), ["punch", "stale"]);
-    for (const slot of ["B1_START", "B1_END", "OUT"]) assert.equal(await recordPunch(employee.id, today, slot), "punch");
+    for (const slot of ["B1_START", "B1_END", "OUT"]) {
+      assert.equal(await recordPunch(employee.id, today, slot), "location-required");
+      assert.equal(await recordPunch(employee.id, today, slot, gps), "punch");
+      const saved = await db.punch.findUniqueOrThrow({where:{userId_day_slot:{userId:employee.id,day:today,slot}},select:{latitude:true,longitude:true,accuracy:true}});
+      assert.deepEqual(saved, gps);
+    }
     assert.equal(await db.punch.count({ where: { userId: employee.id, day: today } }), 4);
 
     const marks = await db.punch.findMany({ where: { userId: employee.id, day: today }, orderBy: { id: "asc" } });

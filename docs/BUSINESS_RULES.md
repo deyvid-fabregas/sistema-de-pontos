@@ -47,3 +47,5 @@ O resumo do revisor mostra os supervisores designados como líderes das equipes 
 O proxy exclusivo deve sobrescrever X-Real-IP e X-Forwarded-Proto. Sem IP confiável, o bloqueio usa somente o e-mail. Tentativas alheias podem bloquear temporariamente uma conta específica. Em equipes com lista permitida, IP desconhecido gera “IP indisponível” e impede a batida apenas em BLOQUEAR.
 
 O comando administrativo considera apenas CEOs ativos para exigir `--permitir-outro`. O e-mail permanece único mesmo em contas inativas. Batidas anteriores sem status de localização aparecem como “Sem avaliação”, sem reclassificação retroativa.
+
+Cada batida de funcionário exige coordenadas e precisão do aparelho, inclusive sem equipe e no modo REGISTRAR. O navegador solicita uma posição a cada envio. O histórico de gestão e o comprovante exibem o local da batida original dentro do escopo de acesso.

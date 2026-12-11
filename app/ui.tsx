@@ -21,6 +21,7 @@ const notices: Record<string, string> = {
   "trusted-ip-required": "Para salvar IPs permitidos, habilite a origem confiável do IP no proxy e na aplicação.",
   "radius-advisory": "Equipe atualizada. O raio é menor que o limite de precisão. Confira se ele é compatível com o GPS usado no local.",
   "team-updated": "Equipe atualizada.",
+  "location-required": "Permita o acesso à localização para registrar esta batida.",
   "location-blocked": "A localização ou o IP está fora da política da equipe. Confira a permissão do navegador e a rede utilizada.",
   template: "Modelo salvo.",
   holiday: "Feriado atualizado.",

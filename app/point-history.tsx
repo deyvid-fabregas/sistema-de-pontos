@@ -1,6 +1,7 @@
 import { addDays, clock, dayKey, shortDay } from "../lib/time";
 import type { timeHistory } from "../lib/views";
 import { label } from "../lib/work";
+import { PunchLocation } from "./punch-location";
 import { AdjustmentStatus, DayLabel, EmptyState, Events } from "./ui";
 
 export function PointHistory({ people, range, history }: {
@@ -23,7 +24,11 @@ export function PointHistory({ people, range, history }: {
             <h3 className="font-bold"><DayLabel day={view.day} /></h3>
             {view.pendingAttestation && <span className="chip chip-pending w-fit">Atestado em análise</span>}
             <div className="grid gap-3 sm:grid-cols-2">
-              <div><h4 className="font-semibold">Batidas originais</h4><Events day={view.day} events={new Map(view.originals.map(item => [item.slot, item.at]))} /></div>
+              <div><h4 className="font-semibold">Batidas originais</h4>
+                {view.originals.length ? <ul className="grid gap-2">{[...view.originals].sort((a,b) => +a.at - +b.at).map(item =>
+                  <li key={item.id}><strong>{label(item.slot)} · {clock(item.at)}{dayKey(item.at) !== view.day && " · " + shortDay(dayKey(item.at))}</strong><br/><PunchLocation punch={item}/></li>
+                )}</ul> : <EmptyState>Nenhuma batida neste turno.</EmptyState>}
+              </div>
               <div><h4 className="font-semibold">Batidas consideradas</h4><Events day={view.day} events={view.events} /></div>
             </div>
             {view.adjustments.map(item => <div key={item.id} className="rounded-lg bg-paper p-3 text-sm">

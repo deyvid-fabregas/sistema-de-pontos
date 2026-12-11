@@ -63,6 +63,7 @@ export function recordPunch(userId: number, day: string, slot: string, point: Co
     }
     state.events.set(slot, now);
     if (!validSequence(state.events)) return "sequence";
+    if (person.role === "EMPLOYEE" && !point) return "location-required";
     if (person.teamId) await lockTeam(tx, person.teamId);
     const team = person.teamId ? await tx.team.findUnique({where:{id:person.teamId}}) : null;
     const check = locationCheck(team,point,ip);
