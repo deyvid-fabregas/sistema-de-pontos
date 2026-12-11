@@ -88,3 +88,6 @@ Durante a fase 3, a remoção de batidas sintéticas consumiu números na sequê
 As duas migrações foram aplicadas no MySQL descartável `ponto_test`. Passaram typecheck, lint, build de produção, sete testes unitários, integração e testes HTTP. A CLI recusou execução sem senha em terminal não interativo. O checklist de implantação inclui as verificações de proxy e GPS físico.
 
 - A rota `/` abre Hoje após o login e no acesso com sessão ativa nos quatro perfis. Enquanto houver troca de senha, aceite de privacidade ou ativação de 2FA pendente, Hoje indica a próxima ação e oferece um link para Minha conta. O servidor continua bloqueando as operações protegidas. O teste HTTP no build de produção verificou o acesso deslogado, o login, o retorno à raiz, Hoje como primeiro item ativo nos menus desktop e mobile, a abertura de Minha conta e as pendências de senha e privacidade.
+
+- 11/12/2026 — Apresentação local verificada com o MySQL nativo do Windows. O health check retornou 200 e a conta CEO de demonstração abriu Hoje e Painel CEO por HTTP.
+- 11/12/2026 — A escala dos dois funcionários ativos foi aplicada pelo painel de gestão de 11/12/2026 a 31/01/2027. Conferidos 36 turnos por pessoa, de segunda a sexta, das 08h às 17h com intervalo das 12h às 13h.
